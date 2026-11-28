@@ -1,0 +1,29 @@
+name: Trayfeed 756 browser environment validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/validate-trayfeed-browser-756.yml"]
+permissions:
+  contents: read
+jobs:
+  globe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: 7fe48232aac81df496a672f7f100192542a2a1e9
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run production globe renderer in Chrome with synthetic data
+        working-directory: private-src
+        run: |
+          npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1 || { echo 'Dependency install failed'; exit 1; }
+          google-chrome --version
+          node scripts/validate-trayfeed-globe-browser.mjs

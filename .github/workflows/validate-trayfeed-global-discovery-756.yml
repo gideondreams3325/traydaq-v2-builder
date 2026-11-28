@@ -44,10 +44,10 @@ jobs:
           set +e
           npm run typecheck > "$RUNNER_TEMP/ts.log" 2>&1
           ts_rc=$?
-          grep -oE 'error TS[0-9]+' "$RUNNER_TEMP/ts.log" | sort | uniq -c || true
+          grep -E '^[[:alnum:]_./-]+\([0-9]+,[0-9]+\): error TS[0-9]+' "$RUNNER_TEMP/ts.log" | cut -c1-220 | head -80 || true
           node --test tests/*.test.mjs > "$RUNNER_TEMP/tests.log" 2>&1
           test_rc=$?
-          grep -E '^# (tests|pass|fail) [0-9]+' "$RUNNER_TEMP/tests.log" || true
+          grep -E '^(not ok [0-9]+|# (tests|pass|fail) [0-9]+)' "$RUNNER_TEMP/tests.log" | cut -c1-200 | head -100 || true
           if [ "$COMPONENT" = web ]; then
             npm run build > "$RUNNER_TEMP/build.log" 2>&1
             build_rc=$?

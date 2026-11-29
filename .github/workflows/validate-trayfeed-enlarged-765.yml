@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: dfdd0f7327f2fa13cd0832e8c68767f1293ac099
+          ref: 9caebbd48dcc27b1c2d96c310b2465a53fbebdf3
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false

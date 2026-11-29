@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: 5cd1177471dd0676f27afdc0b3c2685377324794
+          ref: 2592b061a5b12933f30e30366696f0666b98c1be
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -36,8 +36,6 @@ jobs:
           COMPONENT: ${{ matrix.component }}
           CI: "1"
           NODE_OPTIONS: "--max-old-space-size=6144"
-          VITE_TRAYFEED_GLOBAL_DISCOVERY: "1"
-          EXPO_PUBLIC_TRAYFEED_GLOBAL_DISCOVERY: "1"
         run: |
           if [ "$COMPONENT" = android ]; then cd mobile; fi
           npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1 || { echo 'Dependency install failed'; exit 1; }
@@ -71,3 +69,11 @@ jobs:
           grep -E '^# (tests|pass|fail) [0-9]+' "$RUNNER_TEMP/tests.log" || true
           echo "Edge typecheck result: $deno_rc; focused regression result: $test_rc"
           test "$deno_rc" -eq 0 && test "$test_rc" -eq 0
+      - name: Read-only production market and deployment preflight
+        if: matrix.component == 'edge'
+        continue-on-error: true
+        run: |
+          curl -fsS --max-time 30 'https://qpcsruhwqhniprakpoox.supabase.co/functions/v1/firebase-native-content?action=trayfeed-markets' -o "$RUNNER_TEMP/markets.json"
+          node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));if(!Array.isArray(j.markets))throw Error("Unexpected public endpoint response");console.log("Live approved discovery market count: "+j.markets.length)' "$RUNNER_TEMP/markets.json"
+          curl -fsS --max-time 30 'https://traydaq.com/app-version.json' -o "$RUNNER_TEMP/web.json"
+          node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));console.log("Live web build: "+String(j.version||"unknown").replace(/[^a-zA-Z0-9_-]/g,"").slice(0,64))' "$RUNNER_TEMP/web.json"

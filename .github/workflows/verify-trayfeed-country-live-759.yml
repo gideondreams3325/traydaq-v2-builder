@@ -1,0 +1,18 @@
+name: Verify live Trayfeed country configuration
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/verify-trayfeed-country-live-759.yml"]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check production market list and public content availability
+        run: |
+          curl -fsS --retry 2 --max-time 15 'https://qpcsruhwqhniprakpoox.supabase.co/functions/v1/firebase-native-content?action=trayfeed-markets' -o "$RUNNER_TEMP/markets.json"
+          curl -fsS --retry 2 --max-time 15 'https://qpcsruhwqhniprakpoox.supabase.co/functions/v1/firebase-native-content?action=trayfeed-availability' -o "$RUNNER_TEMP/availability.json"
+          node -e 'const fs=require("fs"),m=JSON.parse(fs.readFileSync(process.argv[1],"utf8")).markets,a=JSON.parse(fs.readFileSync(process.argv[2],"utf8")).available;if(!Array.isArray(m)||!Array.isArray(a)||!m.some(x=>x.code==="GH")||a.some(code=>!m.some(x=>x.code===code)))throw Error("Live market configuration or availability mismatch");console.log("Live market count: "+m.length);console.log("Ghana enabled: yes");console.log("Content-bearing approved countries: "+a.length)' "$RUNNER_TEMP/markets.json" "$RUNNER_TEMP/availability.json"

@@ -1,0 +1,54 @@
+name: TRAYDAQ Android sliding navigation PR 757 validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/validate-android-slider-757.yml"]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [web, android]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: a4f21111fa0f227844f80c6028df164919ae26cd
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate private clients and regression suites
+        working-directory: private-src
+        env:
+          COMPONENT: ${{ matrix.component }}
+          CI: "1"
+          NODE_OPTIONS: "--max-old-space-size=6144"
+          VITE_TRAYFEED_GLOBAL_DISCOVERY: "1"
+          EXPO_PUBLIC_TRAYFEED_GLOBAL_DISCOVERY: "1"
+        run: |
+          if [ "$COMPONENT" = android ]; then cd mobile; fi
+          npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1 || { echo 'Dependency install failed'; exit 1; }
+          set +e
+          npm run typecheck > "$RUNNER_TEMP/ts.log" 2>&1
+          ts_rc=$?
+          grep -E '^[[:alnum:]_./-]+\([0-9]+,[0-9]+\): error TS[0-9]+' "$RUNNER_TEMP/ts.log" | cut -c1-220 | head -80 || true
+          node --test tests/*.test.mjs > "$RUNNER_TEMP/tests.log" 2>&1
+          test_rc=$?
+          grep -E '^(not ok [0-9]+|# (tests|pass|fail) [0-9]+)' "$RUNNER_TEMP/tests.log" | cut -c1-200 | head -100 || true
+          if [ "$COMPONENT" = web ]; then
+            npm run build > "$RUNNER_TEMP/build.log" 2>&1
+            build_rc=$?
+          else
+            npm run export:android > "$RUNNER_TEMP/build.log" 2>&1
+            build_rc=$?
+          fi
+          echo "Typecheck result: $ts_rc; regression result: $test_rc; build/bundle result: $build_rc"
+          test "$ts_rc" -eq 0 && test "$test_rc" -eq 0 && test "$build_rc" -eq 0

@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "08754769b5c51d891684e71aa85f2d8fd226f419"
+          ref: "4746f1e8fdbb756ffd393aa8ad9759785967911c"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -28,17 +28,19 @@ jobs:
         working-directory: private-src
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "08754769b5c51d891684e71aa85f2d8fd226f419"
+          test "$(git rev-parse HEAD)" = "4746f1e8fdbb756ffd393aa8ad9759785967911c"
           npm ci --no-audit --no-fund > "$RUNNER_TEMP/root-install.log" 2>&1 || { echo 'Root dependency install failed'; exit 1; }
           node --test tests/trayfeed-global-discovery.test.mjs > "$RUNNER_TEMP/discovery.log" 2>&1 || { grep -E '^(not ok|# (tests|pass|fail))' "$RUNNER_TEMP/discovery.log" | cut -c1-180; exit 1; }
           grep -E '^# (tests|pass|fail)' "$RUNNER_TEMP/discovery.log"
       - name: Validate globe rendering in browser with software WebGL and Canvas fallback
+        if: success() || failure()
         working-directory: private-src
         run: |
           set -euo pipefail
           TRAYFEED_GPU_CHECK=1 node scripts/validate-trayfeed-globe-browser.mjs > "$RUNNER_TEMP/globe-browser.log" 2>&1 || { echo 'Globe rendering validation failed'; grep -E '^AssertionError|^Error:|^PASS:' "$RUNNER_TEMP/globe-browser.log" | cut -c1-180 | head -20 || true; exit 1; }
           grep '^PASS:' "$RUNNER_TEMP/globe-browser.log"
       - name: Run complete web regression and TypeScript checks
+        if: success() || failure()
         working-directory: private-src
         run: |
           set -euo pipefail
@@ -47,6 +49,7 @@ jobs:
           npm run typecheck > "$RUNNER_TEMP/web-ts.log" 2>&1 || { echo 'Web TypeScript check failed'; grep -oE 'TS[0-9]{4}' "$RUNNER_TEMP/web-ts.log" | sort | uniq -c || true; exit 1; }
           echo 'Web TypeScript passed'
       - name: Run native regression tests and TypeScript checks
+        if: success() || failure()
         working-directory: private-src/mobile
         run: |
           set -euo pipefail

@@ -1,0 +1,76 @@
+name: TRAYDAQ fixed country labels validation (no release)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/validate-trayfeed-fixed-labels.yml"]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [web, android, edge]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: 23173008112a4254952d37b357be3c16acc589bc
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: denoland/setup-deno@v2
+        if: matrix.component == 'edge'
+        with:
+          deno-version: v2.x
+      - name: Validate private clients and regression suites
+        if: matrix.component != 'edge'
+        working-directory: private-src
+        env:
+          COMPONENT: ${{ matrix.component }}
+          CI: "1"
+          NODE_OPTIONS: "--max-old-space-size=6144"
+        run: |
+          if [ "$COMPONENT" = android ]; then cd mobile; fi
+          npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1 || { echo 'Dependency install failed'; exit 1; }
+          set +e
+          npm run typecheck > "$RUNNER_TEMP/ts.log" 2>&1
+          ts_rc=$?
+          grep -E '^[[:alnum:]_./-]+\([0-9]+,[0-9]+\): error TS[0-9]+' "$RUNNER_TEMP/ts.log" | cut -c1-220 | head -80 || true
+          node --test tests/*.test.mjs > "$RUNNER_TEMP/tests.log" 2>&1
+          test_rc=$?
+          grep -E '^(not ok [0-9]+|# (tests|pass|fail) [0-9]+)' "$RUNNER_TEMP/tests.log" | cut -c1-200 | head -100 || true
+          if [ "$test_rc" -ne 0 ]; then grep -E "^  (failureType:|code:|location:|  at .*\.test\.mjs:[0-9]+:[0-9]+)" "$RUNNER_TEMP/tests.log" | cut -c1-200 | head -80 || true; fi
+          if [ "$COMPONENT" = web ]; then
+            npm run build > "$RUNNER_TEMP/build.log" 2>&1
+            build_rc=$?
+          else
+            npm run export:android > "$RUNNER_TEMP/build.log" 2>&1
+            build_rc=$?
+          fi
+          echo "Typecheck result: $ts_rc; regression result: $test_rc; build/bundle result: $build_rc"
+          test "$ts_rc" -eq 0 && test "$test_rc" -eq 0 && test "$build_rc" -eq 0
+      - name: Browser globe day/night, sky-life and pin smoke test
+        if: matrix.component == 'web'
+        working-directory: private-src
+        run: node scripts/validate-trayfeed-globe-browser.mjs
+      - name: Validate country discovery edge and targeted regression tests
+        if: matrix.component == 'edge'
+        working-directory: private-src
+        run: |
+          set +e
+          deno check --no-config --node-modules-dir=auto supabase/functions/firebase-native-content/index.ts > "$RUNNER_TEMP/deno.log" 2>&1
+          deno_rc=$?
+          grep -oE 'TS[0-9]+' "$RUNNER_TEMP/deno.log" | sort | uniq -c || true
+          npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1 || { echo 'Dependency install failed'; exit 1; }
+          node --test tests/trayfeed-global-discovery.test.mjs > "$RUNNER_TEMP/tests.log" 2>&1
+          test_rc=$?
+          grep -E '^# (tests|pass|fail) [0-9]+' "$RUNNER_TEMP/tests.log" || true
+          echo "Edge typecheck result: $deno_rc; focused regression result: $test_rc"
+          test "$deno_rc" -eq 0 && test "$test_rc" -eq 0

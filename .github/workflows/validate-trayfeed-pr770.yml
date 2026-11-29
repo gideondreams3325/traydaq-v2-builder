@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "b3c82ebaba8ec8510083ff84d926c1d2ad1f7798"
+          ref: "2dfddc4b7041d572b74addc4cc56a6423dbd3723"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -25,10 +25,16 @@ jobs:
         working-directory: private-src
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "b3c82ebaba8ec8510083ff84d926c1d2ad1f7798"
+          test "$(git rev-parse HEAD)" = "2dfddc4b7041d572b74addc4cc56a6423dbd3723"
           npm ci --no-audit --no-fund > "$RUNNER_TEMP/root-install.log" 2>&1 || { echo 'Root dependency install failed'; exit 1; }
           node --test tests/trayfeed-global-discovery.test.mjs > "$RUNNER_TEMP/discovery.log" 2>&1 || { grep -E '^(not ok|# (tests|pass|fail))' "$RUNNER_TEMP/discovery.log" | cut -c1-180; exit 1; }
           grep -E '^# (tests|pass|fail)' "$RUNNER_TEMP/discovery.log"
+      - name: Validate globe rendering in browser with software WebGL and Canvas fallback
+        working-directory: private-src
+        run: |
+          set -euo pipefail
+          TRAYFEED_GPU_CHECK=1 node scripts/validate-trayfeed-globe-browser.mjs > "$RUNNER_TEMP/globe-browser.log" 2>&1 || { echo 'Globe rendering validation failed'; grep -E '^AssertionError|^Error:|^PASS:' "$RUNNER_TEMP/globe-browser.log" | cut -c1-180 | head -20 || true; exit 1; }
+          grep '^PASS:' "$RUNNER_TEMP/globe-browser.log"
       - name: Run native regression tests and TypeScript checks
         working-directory: private-src/mobile
         run: |

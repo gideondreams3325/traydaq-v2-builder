@@ -1,0 +1,80 @@
+name: TrayGrow attribution, wallet and staff validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/traygrow-wallet-validation-20261130.yml']
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: private-src
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: 7a2f5baa5f88aef1e2abb9ff1814a3aa3ac83fbb
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: private-src/package-lock.json
+      - run: test "$(git rev-parse HEAD)" = "7a2f5baa5f88aef1e2abb9ff1814a3aa3ac83fbb"
+      - run: npm ci --no-audit --no-fund
+      - run: node --test tests/traygrow-policy.test.mjs tests/traygrow-ledger.test.mjs tests/traygrow-boost.test.mjs
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+  android-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: private-src/mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: 7a2f5baa5f88aef1e2abb9ff1814a3aa3ac83fbb
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: private-src/mobile/package-lock.json
+      - run: test "$(git rev-parse HEAD)" = "7a2f5baa5f88aef1e2abb9ff1814a3aa3ac83fbb"
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: node --test tests/*.test.mjs
+  staff-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: private-src/admin-native
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: 7a2f5baa5f88aef1e2abb9ff1814a3aa3ac83fbb
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: private-src/admin-native/package-lock.json
+      - run: test "$(git rev-parse HEAD)" = "7a2f5baa5f88aef1e2abb9ff1814a3aa3ac83fbb"
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run test:security

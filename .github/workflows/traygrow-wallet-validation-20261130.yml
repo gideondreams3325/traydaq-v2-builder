@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: bfb1ce83ea25a35e7176536939ec42cf49a9d6f7
+          ref: 4aa006a8e0073ec4357ee0bb8c3f4034d5ed5a1a
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -26,7 +26,7 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: private-src/package-lock.json
-      - run: test "$(git rev-parse HEAD)" = "bfb1ce83ea25a35e7176536939ec42cf49a9d6f7"
+      - run: test "$(git rev-parse HEAD)" = "4aa006a8e0073ec4357ee0bb8c3f4034d5ed5a1a"
       - run: npm ci --no-audit --no-fund
       - run: node --test tests/traygrow-policy.test.mjs tests/traygrow-ledger.test.mjs tests/traygrow-boost.test.mjs tests/traygrow-qr.test.mjs
       - run: npm run typecheck
@@ -48,7 +48,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: bfb1ce83ea25a35e7176536939ec42cf49a9d6f7
+          ref: 4aa006a8e0073ec4357ee0bb8c3f4034d5ed5a1a
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -57,7 +57,7 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: private-src/mobile/package-lock.json
-      - run: test "$(git rev-parse HEAD)" = "bfb1ce83ea25a35e7176536939ec42cf49a9d6f7"
+      - run: test "$(git rev-parse HEAD)" = "4aa006a8e0073ec4357ee0bb8c3f4034d5ed5a1a"
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: node --test tests/*.test.mjs
@@ -71,14 +71,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: bfb1ce83ea25a35e7176536939ec42cf49a9d6f7
+          ref: 4aa006a8e0073ec4357ee0bb8c3f4034d5ed5a1a
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: test "$(git rev-parse HEAD)" = "bfb1ce83ea25a35e7176536939ec42cf49a9d6f7"
+      - run: test "$(git rev-parse HEAD)" = "4aa006a8e0073ec4357ee0bb8c3f4034d5ed5a1a"
       - run: npm install --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run test:security

@@ -1,0 +1,57 @@
+name: TRAYDAQ Search Console indexing source validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/search-console-indexing-20261130.yml']
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: private-src
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: 56a778531b3f04cb9e6627479775cf3920b05d52
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: private-src/package-lock.json
+      - name: Test indexing, canonical shares and legal routing
+        run: node --test tests/search-console-indexing-20261130.test.mjs tests/shared-post-link-preview.test.mjs tests/all-content-shared-previews.test.mjs tests/google-public-indexing.test.mjs tests/google-discovery-seo.test.mjs tests/google-sitemap-build.test.mjs tests/public-legal-routing.test.mjs
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build
+  live-legal-diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Inspect public legal URLs without following redirects
+        run: |
+          node <<'NODE'
+          (async()=>{
+            const slugs=['privacy','terms','child-safety','delete-account','community-guidelines','copyright','data-retention','reporting-appeals'];
+            for(const host of ['https://traydaq.com','https://legal.traydaq.com']){
+              for(const slug of slugs){
+                for(const suffix of ['', '/']){
+                  const url=host+'/'+slug+suffix;
+                  try{
+                    const r=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(8000)});
+                    console.log(url,r.status,r.headers.get('location')||'',r.headers.get('content-type')||'');
+                    await r.body?.cancel();
+                  }catch(e){console.log(url,'unreachable',String(e));}
+                }
+              }
+            }
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          NODE

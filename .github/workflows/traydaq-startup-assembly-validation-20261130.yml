@@ -1,5 +1,8 @@
 name: TRAYDAQ startup logo assembly source validation
 on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/traydaq-startup-assembly-validation-20261130.yml']
   workflow_dispatch:
   push:
     branches: [main]
@@ -8,6 +11,7 @@ permissions:
   contents: read
 jobs:
   web:
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'validation/startup-assembly-786')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -33,6 +37,7 @@ jobs:
       - run: npm test
       - run: npm run build
   android-source:
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'validation/startup-assembly-786')
     runs-on: ubuntu-latest
     timeout-minutes: 35
     defaults:

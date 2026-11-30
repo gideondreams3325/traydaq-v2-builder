@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "c36ac393fda28bc242db364d6812d8bc7047c587"
+          ref: "7ba06fa6a9a10d0cd3aac9163d1d52ad08aa712c"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -28,7 +28,7 @@ jobs:
         working-directory: private-src
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "c36ac393fda28bc242db364d6812d8bc7047c587"
+          test "$(git rev-parse HEAD)" = "7ba06fa6a9a10d0cd3aac9163d1d52ad08aa712c"
           npm ci --no-audit --no-fund > "$RUNNER_TEMP/root-install.log" 2>&1 || { echo 'Root dependency install failed'; exit 1; }
           node --test tests/trayfeed-global-discovery.test.mjs > "$RUNNER_TEMP/discovery.log" 2>&1 || { grep -E '^(not ok|# (tests|pass|fail))' "$RUNNER_TEMP/discovery.log" | cut -c1-180; exit 1; }
           grep -E '^# (tests|pass|fail)' "$RUNNER_TEMP/discovery.log"

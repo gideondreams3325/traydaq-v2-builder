@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: e9119c2c5783da2ab1af454a62fafc102144bc1b
+          ref: 67276c0d71ee90899ce721be2181b388280f3c18
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -26,7 +26,7 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: private-src/package-lock.json
-      - run: test "$(git rev-parse HEAD)" = "e9119c2c5783da2ab1af454a62fafc102144bc1b"
+      - run: test "$(git rev-parse HEAD)" = "67276c0d71ee90899ce721be2181b388280f3c18"
       - run: node --test tests/trayfeed-cinematic-compact-viewer.test.mjs tests/trayfeed-visible-tagged-people.test.mjs
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
@@ -42,7 +42,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: e9119c2c5783da2ab1af454a62fafc102144bc1b
+          ref: 67276c0d71ee90899ce721be2181b388280f3c18
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -51,7 +51,7 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: private-src/mobile/package-lock.json
-      - run: test "$(git rev-parse HEAD)" = "e9119c2c5783da2ab1af454a62fafc102144bc1b"
+      - run: test "$(git rev-parse HEAD)" = "67276c0d71ee90899ce721be2181b388280f3c18"
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: node --test tests/*.test.mjs

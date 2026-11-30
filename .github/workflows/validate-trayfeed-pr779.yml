@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "3e99811facf8d4405fccfee3be7d0b5a32d26323"
+          ref: "0e21d7a1cf246b43f7732a93665c4dd67956d7dd"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -28,7 +28,7 @@ jobs:
       - name: Install and verify source
         working-directory: private-src
         run: |
-          test "$(git rev-parse HEAD)" = "3e99811facf8d4405fccfee3be7d0b5a32d26323"
+          test "$(git rev-parse HEAD)" = "0e21d7a1cf246b43f7732a93665c4dd67956d7dd"
           if [ "${{ matrix.platform }}" = android ]; then cd mobile; fi
           npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1
       - name: Focused unified Trayfeed regressions
@@ -37,9 +37,9 @@ jobs:
           result=0
           if [ "${{ matrix.platform }}" = android ]; then
             cd mobile
-            node --test tests/trayfeed-unified-viewer-runtime.test.mjs tests/android-compact-comment-media-20261117.test.mjs tests/android-post-comment-permissions-20261113.test.mjs > "$RUNNER_TEMP/unified.log" 2>&1 || result=$?
+            node --test tests/trayfeed-unified-viewer-runtime.test.mjs tests/android-compact-comment-media-20261117.test.mjs tests/android-post-comment-permissions-20261113.test.mjs tests/for-you-inline-comments-and-copy.test.mjs > "$RUNNER_TEMP/unified.log" 2>&1 || result=$?
           else
-            node --test tests/trayfeed-global-discovery.test.mjs tests/trayfeed-entrypoints-audit.test.mjs > "$RUNNER_TEMP/unified.log" 2>&1 || result=$?
+            node --test tests/trayfeed-global-discovery.test.mjs tests/trayfeed-entrypoints-audit.test.mjs tests/for-you-inline-comments-and-copy.test.mjs > "$RUNNER_TEMP/unified.log" 2>&1 || result=$?
           fi
           grep -E '^(ok |not ok|# (tests|pass|fail)|  error:|  location:|  name:)' "$RUNNER_TEMP/unified.log" | cut -c1-220 || true
           exit "$result"
@@ -75,7 +75,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "3e99811facf8d4405fccfee3be7d0b5a32d26323"
+          ref: "0e21d7a1cf246b43f7732a93665c4dd67956d7dd"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -85,7 +85,7 @@ jobs:
       - name: Check exact public post catalog Edge Function
         working-directory: private-src
         run: |
-          test "$(git rev-parse HEAD)" = "3e99811facf8d4405fccfee3be7d0b5a32d26323"
+          test "$(git rev-parse HEAD)" = "0e21d7a1cf246b43f7732a93665c4dd67956d7dd"
           result=0
           deno check --no-config --node-modules-dir=none supabase/functions/firebase-native-content/index.ts > "$RUNNER_TEMP/edge.log" 2>&1 || result=$?
           if [ "$result" = 0 ]; then echo "PASS: Edge typecheck"; else grep -oE 'TS[0-9]{4}' "$RUNNER_TEMP/edge.log" | sort | uniq -c || true; fi

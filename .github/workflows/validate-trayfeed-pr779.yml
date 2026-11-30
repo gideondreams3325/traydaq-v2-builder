@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "cec90d727cc6f2c559bebb05c600a80e0d5eab71"
+          ref: "7d3029ca3c995452c1a165bf7bc5ca69e53c77b8"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -28,7 +28,7 @@ jobs:
       - name: Install and verify source
         working-directory: private-src
         run: |
-          test "$(git rev-parse HEAD)" = "cec90d727cc6f2c559bebb05c600a80e0d5eab71"
+          test "$(git rev-parse HEAD)" = "7d3029ca3c995452c1a165bf7bc5ca69e53c77b8"
           if [ "${{ matrix.platform }}" = android ]; then cd mobile; fi
           npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1
       - name: Run full regression suite
@@ -55,3 +55,25 @@ jobs:
         run: |
           TRAYFEED_GPU_CHECK=1 node scripts/validate-trayfeed-globe-browser.mjs > "$RUNNER_TEMP/globe.log" 2>&1
           grep '^PASS:' "$RUNNER_TEMP/globe.log"
+  edge-typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: "7d3029ca3c995452c1a165bf7bc5ca69e53c77b8"
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Check exact public post catalog Edge Function
+        working-directory: private-src
+        run: |
+          test "$(git rev-parse HEAD)" = "7d3029ca3c995452c1a165bf7bc5ca69e53c77b8"
+          result=0
+          deno check --no-config --node-modules-dir=none supabase/functions/firebase-native-content/index.ts > "$RUNNER_TEMP/edge.log" 2>&1 || result=$?
+          if [ "$result" = 0 ]; then echo "PASS: Edge typecheck"; else grep -oE 'TS[0-9]{4}' "$RUNNER_TEMP/edge.log" | sort | uniq -c || true; fi
+          exit "$result"

@@ -1,4 +1,4 @@
-name: Trayfeed PR779 unified viewer validation
+name: Trayfeed PR779 independent regression and type checks
 on:
   workflow_dispatch:
   push:
@@ -7,7 +7,11 @@ on:
 permissions:
   contents: read
 jobs:
-  validate:
+  checks:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [web, android]
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -21,35 +25,33 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Verify pinned source and run discovery regression suite
+      - name: Install and verify source
         working-directory: private-src
         run: |
-          set -euo pipefail
           test "$(git rev-parse HEAD)" = "d9c6b2498c82e320b89523cc28dcc8ed7363ad5f"
-          npm ci --no-audit --no-fund > "$RUNNER_TEMP/root-install.log" 2>&1 || { echo 'Root dependency install failed'; exit 1; }
-          node --test tests/trayfeed-global-discovery.test.mjs > "$RUNNER_TEMP/discovery.log" 2>&1 || { grep -E '^(not ok|# (tests|pass|fail))' "$RUNNER_TEMP/discovery.log" | cut -c1-180; exit 1; }
-          grep -E '^# (tests|pass|fail)' "$RUNNER_TEMP/discovery.log"
-      - name: Validate globe rendering in browser with software WebGL and Canvas fallback
+          if [ "${{ matrix.platform }}" = android ]; then cd mobile; fi
+          npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1
+      - name: Run full regression suite
         working-directory: private-src
         run: |
-          set -euo pipefail
-          TRAYFEED_GPU_CHECK=1 node scripts/validate-trayfeed-globe-browser.mjs > "$RUNNER_TEMP/globe-browser.log" 2>&1 || { echo 'Globe rendering validation failed'; grep -E '^AssertionError|^Error:|^PASS:' "$RUNNER_TEMP/globe-browser.log" | cut -c1-180 | head -20 || true; exit 1; }
-          grep '^PASS:' "$RUNNER_TEMP/globe-browser.log"
-      - name: Run native regression tests and TypeScript checks
-        working-directory: private-src/mobile
-        run: |
-          set -euo pipefail
-          npm ci --no-audit --no-fund > "$RUNNER_TEMP/native-install.log" 2>&1 || { echo 'Native dependency install failed'; exit 1; }
-          node --test tests/*.test.mjs > "$RUNNER_TEMP/native-tests.log" 2>&1 || { grep -E '^(not ok|# (tests|pass|fail))' "$RUNNER_TEMP/native-tests.log" | cut -c1-180 | head -60; exit 1; }
-          grep -E '^# (tests|pass|fail)' "$RUNNER_TEMP/native-tests.log"
-          npm run typecheck > "$RUNNER_TEMP/native-typecheck.log" 2>&1 || { echo 'Native TypeScript check failed'; grep -oE 'TS[0-9]{4}' "$RUNNER_TEMP/native-typecheck.log" | sort | uniq -c || true; exit 1; }
-          echo 'Native TypeScript check passed'
-
-      - name: Run web regression tests and typecheck
+          if [ "${{ matrix.platform }}" = android ]; then cd mobile; fi
+          result=0
+          node --test tests/*.test.mjs > "$RUNNER_TEMP/tests.log" 2>&1 || result=$?
+          grep -E '^(not ok|# (tests|pass|fail))' "$RUNNER_TEMP/tests.log" | cut -c1-180 || true
+          grep -E '^  location: ' "$RUNNER_TEMP/tests.log" | sed -E 's|.*/private-src/||' | sort -u | cut -c1-180 || true
+          exit "$result"
+      - name: Run independent TypeScript check
+        if: always()
         working-directory: private-src
         run: |
-          set -euo pipefail
-          node --test tests/*.test.mjs > "$RUNNER_TEMP/web-tests.log" 2>&1 || { grep -E '^(not ok|# (tests|pass|fail))' "$RUNNER_TEMP/web-tests.log" | cut -c1-180 | head -60; exit 1; }
-          grep -E '^# (tests|pass|fail)' "$RUNNER_TEMP/web-tests.log"
-          npm run typecheck > "$RUNNER_TEMP/web-typecheck.log" 2>&1 || { echo 'Web TypeScript check failed'; grep -oE 'TS[0-9]{4}' "$RUNNER_TEMP/web-typecheck.log" | sort | uniq -c || true; exit 1; }
-          echo 'Web TypeScript check passed'
+          if [ "${{ matrix.platform }}" = android ]; then cd mobile; fi
+          result=0
+          npm run typecheck > "$RUNNER_TEMP/typecheck.log" 2>&1 || result=$?
+          grep -oE '[A-Za-z0-9_./-]+\([0-9]+,[0-9]+\): error TS[0-9]+' "$RUNNER_TEMP/typecheck.log" | cut -c1-180 || true
+          exit "$result"
+      - name: Web globe graphics
+        if: always() && matrix.platform == 'web'
+        working-directory: private-src
+        run: |
+          TRAYFEED_GPU_CHECK=1 node scripts/validate-trayfeed-globe-browser.mjs > "$RUNNER_TEMP/globe.log" 2>&1
+          grep '^PASS:' "$RUNNER_TEMP/globe.log"

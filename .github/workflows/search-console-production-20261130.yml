@@ -1,0 +1,74 @@
+name: TRAYDAQ Search Console repair - existing customer Worker
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/search-console-production-20261130.yml']
+permissions:
+  contents: read
+concurrency:
+  group: traydaq-v2-cloudflare-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: private-src
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: c52fc5b6ce31f89cde611b840ac3f06cf0cd3d5d
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: private-src/package-lock.json
+      - name: Confirm exact merged source and existing target
+        run: |
+          test "$(git rev-parse HEAD)" = "c52fc5b6ce31f89cde611b840ac3f06cf0cd3d5d"
+          node --input-type=module -e "import {readFileSync} from 'node:fs'; const c=JSON.parse(readFileSync('wrangler.jsonc','utf8')); if(c.name!=='traydaq-v2'||c.main!=='./worker/seo.js'||c.assets.directory!=='./dist') throw Error('Wrong target');"
+      - name: Verify existing Cloudflare customer Worker access
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/verify-existing-customer-worker.mjs
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Deploy existing customer Worker only
+        uses: cloudflare/wrangler-action@v3
+        with:
+          workingDirectory: private-src
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: 4.156.2
+          command: deploy --config wrangler.jsonc
+      - name: Verify public legal routes and indexing behavior
+        run: |
+          node <<'NODE'
+          const assert=require('node:assert/strict');
+          const titles={'privacy':'Privacy Notice','terms':'Terms of Service','delete-account':'Delete account and data','child-safety':'Child Safety Standards','community-guidelines':'Community Guidelines','data-retention':'Data Retention Policy','copyright':'Copyright Policy','reporting-appeals':'Reporting and Appeals'};
+          async function check(){
+            for(const [slug,title] of Object.entries(titles)){
+              for(const suffix of ['', '/']){
+                const r=await fetch('https://traydaq.com/'+slug+suffix,{redirect:'manual',signal:AbortSignal.timeout(12000),headers:{'Cache-Control':'no-cache'}});
+                assert.equal(r.status,200,slug+suffix);
+                assert.ok((await r.text()).includes('<h1>'+title+'</h1>'),slug+' document');
+                console.log('PASS',slug+suffix);
+              }
+            }
+            const map=await fetch('https://traydaq.com/sitemap.xml',{redirect:'manual'});
+            assert.equal(map.status,200);assert.match(await map.text(),/<urlset/);
+            const malformed=await fetch('https://traydaq.com/?post=invalid-seo-test',{redirect:'manual'});
+            assert.equal(malformed.status,404);assert.equal(malformed.headers.get('X-Robots-Tag'),'noindex');
+            console.log('PASS sitemap and missing share status');
+          }
+          (async()=>{for(let i=0;i<6;i++){try{await check();return;}catch(e){console.log('Verification attempt',i+1,e.message);if(i===5)throw e;await new Promise(r=>setTimeout(r,10000));}}})().catch(e=>{console.error(e);process.exitCode=1});
+          NODE

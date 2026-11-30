@@ -1,6 +1,9 @@
-name: Trayfeed PR770 Android UI validation
+name: Trayfeed PR771 spaced orbit validation
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths: [".github/workflows/validate-trayfeed-pr770.yml"]
   push:
     branches: [main]
     paths: [".github/workflows/validate-trayfeed-pr770.yml"]
@@ -9,12 +12,12 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "be9d339870037fbb537bba1cd037aa6c0faef18f"
+          ref: "c36ac393fda28bc242db364d6812d8bc7047c587"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -25,22 +28,41 @@ jobs:
         working-directory: private-src
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "be9d339870037fbb537bba1cd037aa6c0faef18f"
+          test "$(git rev-parse HEAD)" = "c36ac393fda28bc242db364d6812d8bc7047c587"
           npm ci --no-audit --no-fund > "$RUNNER_TEMP/root-install.log" 2>&1 || { echo 'Root dependency install failed'; exit 1; }
           node --test tests/trayfeed-global-discovery.test.mjs > "$RUNNER_TEMP/discovery.log" 2>&1 || { grep -E '^(not ok|# (tests|pass|fail))' "$RUNNER_TEMP/discovery.log" | cut -c1-180; exit 1; }
           grep -E '^# (tests|pass|fail)' "$RUNNER_TEMP/discovery.log"
       - name: Validate globe rendering in browser with software WebGL and Canvas fallback
+        if: success() || failure()
         working-directory: private-src
         run: |
           set -euo pipefail
           TRAYFEED_GPU_CHECK=1 node scripts/validate-trayfeed-globe-browser.mjs > "$RUNNER_TEMP/globe-browser.log" 2>&1 || { echo 'Globe rendering validation failed'; grep -E '^AssertionError|^Error:|^PASS:' "$RUNNER_TEMP/globe-browser.log" | cut -c1-180 | head -20 || true; exit 1; }
           grep '^PASS:' "$RUNNER_TEMP/globe-browser.log"
+      - name: Run complete web regression and TypeScript checks
+        if: success() || failure()
+        working-directory: private-src
+        run: |
+          set -euo pipefail
+          npm test > "$RUNNER_TEMP/web-tests.log" 2>&1 || { grep -E '^(not ok|# (tests|pass|fail))' "$RUNNER_TEMP/web-tests.log" | cut -c1-180 | head -60; exit 1; }
+          grep -E '^# (tests|pass|fail)' "$RUNNER_TEMP/web-tests.log"
+      - name: Web TypeScript independently of tests
+        if: success() || failure()
+        working-directory: private-src
+        run: |
+          npm run typecheck > "$RUNNER_TEMP/web-ts.log" 2>&1 || { echo 'Web TypeScript check failed'; grep -oE 'TS[0-9]{4}' "$RUNNER_TEMP/web-ts.log" | sort | uniq -c || true; exit 1; }
+          echo 'Web TypeScript passed'
       - name: Run native regression tests and TypeScript checks
+        if: success() || failure()
         working-directory: private-src/mobile
         run: |
           set -euo pipefail
           npm ci --no-audit --no-fund > "$RUNNER_TEMP/native-install.log" 2>&1 || { echo 'Native dependency install failed'; exit 1; }
           node --test tests/*.test.mjs > "$RUNNER_TEMP/native-tests.log" 2>&1 || { grep -E '^(not ok|# (tests|pass|fail))' "$RUNNER_TEMP/native-tests.log" | cut -c1-180 | head -60; exit 1; }
           grep -E '^# (tests|pass|fail)' "$RUNNER_TEMP/native-tests.log"
+      - name: Android TypeScript independently of tests
+        if: success() || failure()
+        working-directory: private-src/mobile
+        run: |
           npm run typecheck > "$RUNNER_TEMP/native-typecheck.log" 2>&1 || { echo 'Native TypeScript check failed'; grep -oE 'TS[0-9]{4}' "$RUNNER_TEMP/native-typecheck.log" | sort | uniq -c || true; exit 1; }
           echo 'Native TypeScript check passed'

@@ -1,0 +1,37 @@
+name: Check live TRAYDAQ web revision
+on:
+  pull_request:
+    branches: [main]
+    paths: [".github/workflows/check-live-trayfeed.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Inspect public deployment and published CSS
+        run: |
+          node --input-type=module <<'JS'
+          const base='https://traydaq.com';
+          const expected='3845c90ba26aaaded0ac8472c8f2926277ae6cb3';
+          const request=async path=>fetch(new URL(path,base),{cache:'no-store',signal:AbortSignal.timeout(20000)});
+          const manifest=await request('/app-version.json?diagnostic=791');
+          const version=await manifest.json();
+          console.log('Live revision:',version.version,'expected:',expected);
+          const response=await request('/?diagnostic=791');
+          console.log('HTML status:',response.status,'cache:',response.headers.get('cache-control'),'CF cache:',response.headers.get('cf-cache-status'));
+          const html=await response.text();
+          const assets=[...html.matchAll(/(?:href|src)=["']([^"']+\.(?:css|js))["']/g)].map(m=>m[1]).filter(p=>p.startsWith('/assets/'));
+          const visited=new Set();const queue=[...assets];let found=false;
+          while(queue.length&&visited.size<100){
+            const p=queue.shift();if(visited.has(p))continue;visited.add(p);
+            const res=await request(p);if(!res.ok)continue;
+            const body=await res.text();
+            if(p.endsWith('.css')&&body.includes('tdn-photo-dot.active:before')&&body.includes('tdn-swipe-gallery')){console.log('Gallery fix CSS:',p);found=true;}
+            if(p.endsWith('.js'))for(const m of body.matchAll(/["'](?:\.\/|\/assets\/|assets\/)?([\w.-]+\.(?:css|js))["']/g)){const next='/assets/'+m[1];if(!visited.has(next))queue.push(next);}
+          }
+          console.log('Published fix CSS detected:',found,'assets inspected:',visited.size);
+          if(version.version!==expected)console.log('Live revision differs; check whether a newer commit includes the fix.');
+          JS

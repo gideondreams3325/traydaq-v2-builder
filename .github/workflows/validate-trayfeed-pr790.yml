@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "5b4d5b573cea5acc082a4e5b566830afc12f191d"
+          ref: "b0e82e383b2b4eedf736965cc50d63a5867edbae"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -28,9 +28,9 @@ jobs:
         working-directory: private-src
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "5b4d5b573cea5acc082a4e5b566830afc12f191d"
+          test "$(git rev-parse HEAD)" = "b0e82e383b2b4eedf736965cc50d63a5867edbae"
           npm ci --no-audit --no-fund > "$RUNNER_TEMP/root-install.log" 2>&1 || { echo 'Root dependency install failed'; exit 1; }
-          node --test tests/trayfeed-global-discovery.test.mjs tests/web-cinematic-preview-20261201.test.mjs > "$RUNNER_TEMP/discovery.log" 2>&1 || { grep -E '^(not ok|# (tests|pass|fail))' "$RUNNER_TEMP/discovery.log" | cut -c1-180; exit 1; }
+          node --test tests/trayfeed-global-discovery.test.mjs tests/web-cinematic-preview-20261201.test.mjs tests/web-chat-drawer-viewport-regression.test.mjs tests/restore-original-immersive-feeds-20261117.test.mjs > "$RUNNER_TEMP/discovery.log" 2>&1 || { grep -E '^(not ok|# (tests|pass|fail))' "$RUNNER_TEMP/discovery.log" | cut -c1-180; exit 1; }
           grep -E '^# (tests|pass|fail)' "$RUNNER_TEMP/discovery.log"
       - name: Run complete web regression and TypeScript checks
         if: success() || failure()

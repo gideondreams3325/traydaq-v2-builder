@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "ad9ab0568966e990f5a1bbe130b54ce7cad2e2ec"
+          ref: "1efd1b09a47a712f6a5e4981551babf40fcbcddc"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -28,7 +28,7 @@ jobs:
         working-directory: private-src
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "ad9ab0568966e990f5a1bbe130b54ce7cad2e2ec"
+          test "$(git rev-parse HEAD)" = "1efd1b09a47a712f6a5e4981551babf40fcbcddc"
           npm ci --no-audit --no-fund > "$RUNNER_TEMP/root-install.log" 2>&1 || { echo 'Root dependency install failed'; exit 1; }
           node --test tests/web-trayfeed-inline-activity-20261201.test.mjs tests/post-discovery-web-android-20261113.test.mjs tests/trayfeed-global-discovery.test.mjs tests/web-cinematic-preview-20261201.test.mjs tests/web-chat-drawer-viewport-regression.test.mjs tests/restore-original-immersive-feeds-20261117.test.mjs tests/feed.test.mjs tests/for-you-reference-refresh.test.mjs tests/web-music-mini-player-window-menu-20261111.test.mjs tests/web-music-mini-player-window-navigation-20261111.test.mjs tests/traymusic-official-brand.test.mjs > "$RUNNER_TEMP/discovery.log" 2>&1 || { grep -E '^(not ok|# (tests|pass|fail))' "$RUNNER_TEMP/discovery.log" | cut -c1-180; exit 1; }
           grep -E '^# (tests|pass|fail)' "$RUNNER_TEMP/discovery.log"

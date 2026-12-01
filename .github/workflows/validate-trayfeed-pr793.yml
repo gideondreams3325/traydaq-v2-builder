@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "a63090c5394d3d2b14bba7457c5144fc396f22c0"
+          ref: "19ae2d6172aaad5fb056f901c953bc8b1fc7551e"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -28,9 +28,9 @@ jobs:
         working-directory: private-src
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "a63090c5394d3d2b14bba7457c5144fc396f22c0"
+          test "$(git rev-parse HEAD)" = "19ae2d6172aaad5fb056f901c953bc8b1fc7551e"
           npm ci --no-audit --no-fund > "$RUNNER_TEMP/root-install.log" 2>&1 || { echo 'Root dependency install failed'; exit 1; }
-          node --test tests/web-startup-trayfeed-20261201.test.mjs tests/web-navigation-resume.test.mjs tests/web-resident-navigation.test.mjs tests/trayfeed-entrypoints-audit.test.mjs tests/web-trayfeed-inline-activity-20261201.test.mjs tests/post-discovery-web-android-20261113.test.mjs tests/trayfeed-global-discovery.test.mjs tests/web-cinematic-preview-20261201.test.mjs tests/web-chat-drawer-viewport-regression.test.mjs tests/restore-original-immersive-feeds-20261117.test.mjs tests/feed.test.mjs tests/for-you-reference-refresh.test.mjs tests/web-music-mini-player-window-menu-20261111.test.mjs tests/web-music-mini-player-window-navigation-20261111.test.mjs tests/traymusic-official-brand.test.mjs > "$RUNNER_TEMP/discovery.log" 2>&1 || { grep -E '^(not ok|# (tests|pass|fail))' "$RUNNER_TEMP/discovery.log" | cut -c1-180; exit 1; }
+          node --test tests/traydrive-social-notifications-profile-20261121.test.mjs tests/web-startup-trayfeed-20261201.test.mjs tests/web-navigation-resume.test.mjs tests/web-resident-navigation.test.mjs tests/trayfeed-entrypoints-audit.test.mjs tests/web-trayfeed-inline-activity-20261201.test.mjs tests/post-discovery-web-android-20261113.test.mjs tests/trayfeed-global-discovery.test.mjs tests/web-cinematic-preview-20261201.test.mjs tests/web-chat-drawer-viewport-regression.test.mjs tests/restore-original-immersive-feeds-20261117.test.mjs tests/feed.test.mjs tests/for-you-reference-refresh.test.mjs tests/web-music-mini-player-window-menu-20261111.test.mjs tests/web-music-mini-player-window-navigation-20261111.test.mjs tests/traymusic-official-brand.test.mjs > "$RUNNER_TEMP/discovery.log" 2>&1 || { grep -E '^(not ok|# (tests|pass|fail))' "$RUNNER_TEMP/discovery.log" | cut -c1-180; exit 1; }
           grep -E '^# (tests|pass|fail)' "$RUNNER_TEMP/discovery.log"
       - name: Run complete web regression and TypeScript checks
         if: success() || failure()

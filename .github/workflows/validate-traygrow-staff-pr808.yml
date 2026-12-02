@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "67817ffb873535924f99576a9233ab6a839a6837"
+          ref: "65838f70cb5d8a93fde48cb1c5f9118d13b2f2af"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -23,7 +23,7 @@ jobs:
           node-version: '22'
       - name: Verify pinned source
         working-directory: private-src
-        run: test "$(git rev-parse HEAD)" = "67817ffb873535924f99576a9233ab6a839a6837"
+        run: test "$(git rev-parse HEAD)" = "65838f70cb5d8a93fde48cb1c5f9118d13b2f2af"
       - name: Staff regression and typecheck
         working-directory: private-src/admin-native
         run: |

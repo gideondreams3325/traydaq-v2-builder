@@ -1,0 +1,57 @@
+name: TRAYDAQ full cinematic icon and wordmark assembly validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/traydaq-cinematic-full-assembly-20261202.yml']
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: private-src
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: 84bdcbcc4e13461136130b8d2a7dc086a68afa4a
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: private-src/package-lock.json
+      - run: test "$(git rev-parse HEAD)" = "84bdcbcc4e13461136130b8d2a7dc086a68afa4a"
+      - run: npm ci --no-audit --no-fund
+      - run: node --test tests/traydaq-wheel-loader.test.mjs tests/startup-artwork-assembly.test.mjs tests/profile-photo-viewer-parity.test.mjs tests/cinematic-startup-assembly.test.mjs
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+  android-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: private-src/mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: 84bdcbcc4e13461136130b8d2a7dc086a68afa4a
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: private-src/mobile/package-lock.json
+      - run: test "$(git rev-parse HEAD)" = "84bdcbcc4e13461136130b8d2a7dc086a68afa4a"
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: node --test tests/*.test.mjs

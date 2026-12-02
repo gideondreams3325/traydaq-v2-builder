@@ -1,0 +1,43 @@
+name: TrayGrow staff PR808 source validation
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/validate-traygrow-staff-pr808.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  staff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: "67817ffb873535924f99576a9233ab6a839a6837"
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify pinned source
+        working-directory: private-src
+        run: test "$(git rev-parse HEAD)" = "67817ffb873535924f99576a9233ab6a839a6837"
+      - name: Staff regression and typecheck
+        working-directory: private-src/admin-native
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1 || { echo 'Staff dependencies failed'; exit 1; }
+          node --test tests/*.test.mjs > "$RUNNER_TEMP/staff-tests.log" 2>&1 || { echo 'Staff regression failed'; grep -E '^# (tests|pass|fail)' "$RUNNER_TEMP/staff-tests.log"; exit 1; }
+          grep -E '^# (tests|pass|fail)' "$RUNNER_TEMP/staff-tests.log"
+          npm run typecheck > "$RUNNER_TEMP/staff-ts.log" 2>&1 || { echo 'Staff TypeScript failed'; exit 1; }
+          echo 'Staff TypeScript passed'
+      - name: Staff backend syntax and existing TrayGrow checks
+        working-directory: private-src
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund > "$RUNNER_TEMP/root-install.log" 2>&1 || { echo 'Root dependencies failed'; exit 1; }
+          node_modules/.bin/esbuild supabase/functions/firebase-admin-workspace/index.ts --bundle --platform=neutral --format=esm '--external:npm:*' --outfile=/tmp/traygrow-staff-check.mjs > "$RUNNER_TEMP/bundle.log" 2>&1 || { echo 'Backend parse failed'; exit 1; }
+          node --test tests/traygrow-*.test.mjs > "$RUNNER_TEMP/grow.log" 2>&1 || { echo 'TrayGrow regression failed'; grep -E '^# (tests|pass|fail)' "$RUNNER_TEMP/grow.log"; exit 1; }
+          grep -E '^# (tests|pass|fail)' "$RUNNER_TEMP/grow.log"

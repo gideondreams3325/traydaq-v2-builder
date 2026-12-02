@@ -35,7 +35,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: 84bdcbcc4e13461136130b8d2a7dc086a68afa4a
+          ref: 9b78a7546eedd5a3c4fa3b3f00efe49748191e0c
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -44,11 +44,14 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: private-src/package-lock.json
-      - run: test "$(git rev-parse HEAD)" = "84bdcbcc4e13461136130b8d2a7dc086a68afa4a"
+      - run: test "$(git rev-parse HEAD)" = "9b78a7546eedd5a3c4fa3b3f00efe49748191e0c"
       - run: npm ci --no-audit --no-fund
-      - name: Targeted startup regression tests
-        timeout-minutes: 4
-        run: node --test --test-timeout=60000 tests/traydaq-wheel-loader.test.mjs tests/startup-artwork-assembly.test.mjs tests/profile-photo-viewer-parity.test.mjs tests/cinematic-startup-assembly.test.mjs
+      - name: Isolated artwork integrity test
+        timeout-minutes: 3
+        run: node --test --test-timeout=60000 tests/startup-artwork-assembly.test.mjs
+      - name: Startup behavior regressions
+        timeout-minutes: 3
+        run: node --test --test-timeout=60000 tests/traydaq-wheel-loader.test.mjs tests/profile-photo-viewer-parity.test.mjs tests/cinematic-startup-assembly.test.mjs
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
@@ -63,7 +66,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: 84bdcbcc4e13461136130b8d2a7dc086a68afa4a
+          ref: 9b78a7546eedd5a3c4fa3b3f00efe49748191e0c
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -72,7 +75,7 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: private-src/mobile/package-lock.json
-      - run: test "$(git rev-parse HEAD)" = "84bdcbcc4e13461136130b8d2a7dc086a68afa4a"
+      - run: test "$(git rev-parse HEAD)" = "9b78a7546eedd5a3c4fa3b3f00efe49748191e0c"
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: node --test tests/*.test.mjs

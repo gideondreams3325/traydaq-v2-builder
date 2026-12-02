@@ -1,0 +1,112 @@
+name: TRAYDAQ live privacy storage withdrawal proof (synthetic only)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verify-privacy-storage-withdrawal-20261202.yml']
+permissions:
+  contents: read
+concurrency:
+  group: traydaq-live-privacy-storage-withdrawal
+  cancel-in-progress: false
+jobs:
+  synthetic-storage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: d17a56959d431b7e98a08f2f05377dff959e3a25
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked SDK
+        working-directory: private-src
+        run: npm ci --no-audit --no-fund > "$RUNNER_TEMP/storage-install.log" 2>&1
+      - name: Verify synthetic old URLs are withdrawn and retained originals are private
+        env:
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {randomUUID} from 'node:crypto';
+          import {createRequire} from 'node:module';
+          import {resolve} from 'node:path';
+          const key=process.env.SUPABASE_SECRET_KEY||'';
+          if(!key.startsWith('sb_secret_'))throw Error('Server fixture credential not configured; no writes.');
+          const root='https://qpcsruhwqhniprakpoox.supabase.co';
+          const {createClient}=createRequire(resolve('private-src/package.json'))('@supabase/supabase-js');
+          const db=createClient(root,key,{auth:{persistSession:false,autoRefreshToken:false}});
+          const prefix='__traydaq_privacy_proof__/'+randomUUID()+'/';
+          const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/RqsAAAAASUVORK5CYII=','base64');
+          const specs=[
+            ['listing','traydaq-native-creator-public','traydaq-native-creator-pending',false],
+            ['service','traydaq-store-branding','traydaq-native-creator-pending',false],
+            ['music','traydaq-native-music-private','traydaq-native-music-private',true]
+          ];
+          const owned=[],probes=[];
+          let stage='preflight',failed=false,cleanup=true;
+          const check=(condition)=>{if(!condition)throw Error('Fixture invariant failed');};
+          const request=async(url)=>{const r=await fetch(url,{headers:{Range:'bytes=0-0'},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});await r.body?.cancel().catch(()=>{});return r.status;};
+          const absent=async(bucket,path)=>{const i=path.lastIndexOf('/');const x=await db.storage.from(bucket).list(path.slice(0,i),{search:path.slice(i+1),limit:10});return !x.error&&!x.data.some(y=>y.name===path.slice(i+1));};
+          try{
+            for(const [kind,src,dst,signed] of specs){
+              stage=kind+' bucket configuration';
+              const a=await db.storage.getBucket(src),b=await db.storage.getBucket(dst);
+              check(!a.error&&!b.error&&a.data.public===!signed&&b.data.public===false);
+              const old=prefix+kind+'-old.png',retained=prefix+kind+'-retained.png';
+              check(await absent(src,old)&&await absent(dst,retained));
+              stage=kind+' synthetic upload';
+              owned.push([src,old]);
+              check(!(await db.storage.from(src).upload(old,png,{contentType:'image/png',cacheControl:'3600',upsert:false})).error);
+              let url=db.storage.from(src).getPublicUrl(old).data.publicUrl;
+              if(signed){const signedResult=await db.storage.from(src).createSignedUrl(old,180);check(!signedResult.error);url=signedResult.data.signedUrl;}
+              check([200,206].includes(await request(url)));
+              const download=await db.storage.from(src).download(old);
+              check(!download.error&&download.data.size===png.length);
+              owned.push([dst,retained]);
+              check(!(await db.storage.from(dst).upload(retained,download.data,{contentType:'image/png',cacheControl:'0',upsert:false})).error);
+              const saved=await db.storage.from(dst).download(retained);
+              check(!saved.error&&Buffer.from(await saved.data.arrayBuffer()).equals(png));
+              const privateUrl=db.storage.from(dst).getPublicUrl(retained).data.publicUrl;
+              check([400,401,403,404].includes(await request(privateUrl)));
+              stage=kind+' withdraw old asset';
+              check(!(await db.storage.from(src).remove([old])).error&&await absent(src,old));
+              probes.push({kind,url,dst,retained});
+            }
+            stage='CDN invalidation';
+            await new Promise(r=>setTimeout(r,65000));
+            for(const p of probes){
+              stage=p.kind+' old URL denial';
+              const fresh=new URL(p.url);fresh.searchParams.set('privacy_check',randomUUID());
+              check([400,404].includes(await request(p.url)));
+              check([400,404].includes(await request(fresh.href)));
+              const a=await db.storage.from(p.dst).download(p.retained);
+              check(!a.error&&Buffer.from(await a.data.arrayBuffer()).equals(png));
+              console.log('PASS: '+p.kind+' old URL withdrawn, private original retained');
+            }
+          }catch{failed=true;console.log('FAIL: '+stage);}
+          finally{
+            for(const [bucket,path] of owned.reverse()){
+              try{check(!(await db.storage.from(bucket).remove([path])).error);check(await absent(bucket,path));}catch{cleanup=false;}
+            }
+          }
+          console.log('Synthetic fixture cleanup verified: '+cleanup);
+          if(!cleanup)console.log('Fixture prefix for exact cleanup: '+prefix);
+          if(failed||!cleanup||probes.length!==3)process.exitCode=1;
+          NODE
+  firebase-access-preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check whether existing test-account credential is configured
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON || secrets.FIREBASE_SERVICE_ACCOUNT || secrets.FIREBASE_ADMIN_SDK_JSON || secrets.FIREBASE_ADMIN_JSON || secrets.GOOGLE_SERVICE_ACCOUNT_JSON || secrets.GOOGLE_CLOUD_SERVICE_ACCOUNT_JSON || secrets.TRAYDAQ_FIREBASE_SERVICE_ACCOUNT_JSON }}
+          FIREBASE_RTD_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_RTD_SERVICE_ACCOUNT_JSON }}
+        run: |
+          node -e 'const raw=process.env.FIREBASE_SERVICE_ACCOUNT_JSON||process.env.FIREBASE_RTD_SERVICE_ACCOUNT_JSON; if(!raw)throw Error("No Firebase test credential configured");let a;try{a=JSON.parse(raw)}catch{throw Error("Invalid Firebase credential format")}if(a.project_id!=="traydaq"||!a.client_email||!a.private_key)throw Error("Firebase credential is not for TRAYDAQ");console.log("Firebase credential configured; no credential values printed. This is not an authenticated viewer test.")'

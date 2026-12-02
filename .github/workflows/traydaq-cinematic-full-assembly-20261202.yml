@@ -6,8 +6,26 @@ on:
     paths: ['.github/workflows/traydaq-cinematic-full-assembly-20261202.yml']
 permissions:
   contents: read
+concurrency:
+  group: traydaq-cinematic-full-assembly
+  cancel-in-progress: true
 jobs:
+  cancel-stale:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel previous stalled validation if active
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          state=$(gh api repos/${{ github.repository }}/actions/runs/46792120545 --jq .status)
+          if [ "$state" != completed ]; then
+            gh api --method POST repos/${{ github.repository }}/actions/runs/46792120545/cancel
+          fi
   web:
+    needs: cancel-stale
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -28,11 +46,14 @@ jobs:
           cache-dependency-path: private-src/package-lock.json
       - run: test "$(git rev-parse HEAD)" = "84bdcbcc4e13461136130b8d2a7dc086a68afa4a"
       - run: npm ci --no-audit --no-fund
-      - run: node --test tests/traydaq-wheel-loader.test.mjs tests/startup-artwork-assembly.test.mjs tests/profile-photo-viewer-parity.test.mjs tests/cinematic-startup-assembly.test.mjs
+      - name: Targeted startup regression tests
+        timeout-minutes: 4
+        run: node --test --test-timeout=60000 tests/traydaq-wheel-loader.test.mjs tests/startup-artwork-assembly.test.mjs tests/profile-photo-viewer-parity.test.mjs tests/cinematic-startup-assembly.test.mjs
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
   android-source:
+    needs: cancel-stale
     runs-on: ubuntu-latest
     timeout-minutes: 35
     defaults:

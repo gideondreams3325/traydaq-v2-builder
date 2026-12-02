@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/verify-privacy-viewers-20261202.yml']
+    paths: ['.github/workflows/verify-privacy-viewers-20261202.yml', '.github/scripts/privacy-viewer-fixture-20261202.mjs']
 permissions:
   contents: read
 concurrency:

@@ -26,6 +26,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install locked dependencies for TypeScript-based scheduling tests
+        working-directory: private-src
+        run: npm ci --no-audit --no-fund > "$RUNNER_TEMP/privacy-install.log" 2>&1
       - name: Run targeted privacy and scheduling tests
         working-directory: private-src
         run: |
@@ -34,7 +37,40 @@ jobs:
           if node --test tests/creator-listing-audience-20261126.test.mjs tests/music-service-audience-20261126.test.mjs tests/music-service-playback-audience-guards.test.mjs tests/listing-audience-enforcement-20261126.test.mjs tests/post-privacy-transition-20261126.test.mjs tests/country-scheduling-20261125.test.mjs > "$RUNNER_TEMP/privacy.log" 2>&1; then
             grep -E '^# (tests|pass|fail) [0-9]+$' "$RUNNER_TEMP/privacy.log"
           else
-            grep -E '^# (tests|pass|fail) [0-9]+$' "$RUNNER_TEMP/privacy.log" || true
+            grep -E '^# (tests|pass|fail) [0-9]+
+            exit 1
+          fi
+  edge:
+    name: Privacy-sensitive Edge Function checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: d17a56959d431b7e98a08f2f05377dff959e3a25
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Typecheck all privacy-sensitive entrypoints
+        working-directory: private-src
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "d17a56959d431b7e98a08f2f05377dff959e3a25"
+          for f in firebase-native-content firebase-content-edits firebase-support-report firebase-native-orders firebase-member-activity firebase-public-share-preview firebase-native-music firebase-entrepreneur firebase-native-shops firebase-native-profile firebase-native-sounds firebase-public-translation firebase-discussions firebase-staff-promotion-media firebase-security-hub firebase-traydrive web-content-edits; do
+            if deno check --no-config --node-modules-dir=none "supabase/functions/$f/index.ts" > "$RUNNER_TEMP/privacy-edge.log" 2>&1; then
+              echo "PASS: $f"
+            else
+              echo "::error::FAIL: $f (private diagnostics withheld)"
+              exit 1
+            fi
+          done
+ "$RUNNER_TEMP/privacy.log" || true
+            grep -E '^not ok [0-9]+ - ' "$RUNNER_TEMP/privacy.log" | cut -c1-160 || true
             exit 1
           fi
   edge:

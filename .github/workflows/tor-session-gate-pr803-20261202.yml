@@ -1,0 +1,32 @@
+name: TRAYDAQ Tor session gate PR 803 validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/tor-session-gate-pr803-20261202.yml']
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: private-src
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: 94ad8cc54a96adfe798acb2aed200a3cecac91b7
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: private-src/package-lock.json
+      - run: test "$(git rev-parse HEAD)" = "94ad8cc54a96adfe798acb2aed200a3cecac91b7"
+      - run: npm ci --no-audit --no-fund
+      - run: node --test tests/tor-session-gate.test.mjs
+      - run: npm test

@@ -84,6 +84,7 @@ try{
   check(a.localId===uid,'Firebase fixture creation mismatch');
   const acct=await lookup(uid);check(acct?.email===email(uid)&&acct.disabled!==true,'Fixture account verification failed');
   await insert('v2_member_adult_attestations',{firebase_uid:uid});
+  await insert('v2_native_member_profiles',{firebase_uid:uid,display_name:'TRAYDAQ synthetic privacy QA'});
   const response=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+encodeURIComponent(FIREBASE_KEY),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:email(uid),password:pass,returnSecureToken:true}),signal:AbortSignal.timeout(15000)});
   const body=await response.json();check(response.ok&&body.localId===uid&&typeof body.idToken==='string','Synthetic Firebase sign-in failed');
   tokens[uid]=body.idToken;
@@ -124,19 +125,21 @@ finally{
   const tasks=[
    ()=>erase('v2_member_activity_notices',[['recipient_uid',owner],['actor_uid',viewer]]),
    ()=>erase('v2_native_profile_follows',[['follower_uid',viewer],['followed_uid',owner]]),
-   ()=>erase('v2_admin_department_records',[['source_table','native_creator_entries'],['source_ref',entries],['target_ref',owner]]),
+   // The department audit is intentionally immutable. Preserve the six explicitly synthetic review records.
    ()=>erase('native_creator_entries',[['id',entries],['firebase_uid',owner]]),
    ()=>erase('native_music_releases',[['id',music],['firebase_uid',owner]]),
    ()=>erase('v2_entrepreneur_services',[['id',services],['owner_uid',owner]]),
    ()=>erase('native_seller_stores',[['id',store],['firebase_uid',owner]]),
+   ()=>erase('v2_native_member_profiles',[['firebase_uid',[owner,viewer]]]),
    ()=>erase('v2_member_adult_attestations',[['firebase_uid',[owner,viewer]]])
   ];
-  for(const task of tasks){try{await task()}catch{clean=false}}
+  for(const task of tasks){try{await task()}catch(e){clean=false;console.log('Cleanup check failed: '+e.message)}}
   try{await adminReq(rt,undefined,'DELETE');check(await adminReq(rt,undefined,'GET')===null)}catch{clean=false}
   for(const [bucket,path] of assets.reverse()){try{check(!(await db.storage.from(bucket).remove([path])).error);check(await absent(bucket,path))}catch{clean=false}}
  }
  for(const uid of accounts){try{const a=await lookup(uid);if(a){check(a.email===email(uid));await adminReq(base+':delete',{localId:uid})}check(!await lookup(uid))}catch{clean=false}}
 }
-console.log('Synthetic cleanup verified: '+clean);
+console.log('Synthetic content, media, profiles and accounts cleanup verified: '+clean);
+console.log('Immutable synthetic review audit intentionally retained.');
 if(failure)console.log('FAIL: '+failure);
 if(failure||!clean)process.exitCode=1;

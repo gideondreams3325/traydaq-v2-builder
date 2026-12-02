@@ -1,0 +1,65 @@
+name: TRAYDAQ smooth startup PR 807 validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/traydaq-smooth-startup-807.yml']
+permissions:
+  contents: read
+concurrency:
+  group: traydaq-smooth-startup-807
+  cancel-in-progress: true
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: private-src
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: 0c26cbf38291f721d271521640c0a3d7fd1c5507
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: private-src/package-lock.json
+      - run: test "$(git rev-parse HEAD)" = "0c26cbf38291f721d271521640c0a3d7fd1c5507"
+      - run: npm ci --no-audit --no-fund
+      - name: Isolated artwork integrity test
+        timeout-minutes: 3
+        run: node --test --test-timeout=60000 tests/startup-artwork-assembly.test.mjs
+      - name: Startup behavior regressions
+        timeout-minutes: 3
+        run: node --test --test-timeout=60000 tests/traydaq-wheel-loader.test.mjs tests/profile-photo-viewer-parity.test.mjs tests/cinematic-startup-assembly.test.mjs
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+  android-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: private-src/mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: 0c26cbf38291f721d271521640c0a3d7fd1c5507
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: private-src/mobile/package-lock.json
+      - run: test "$(git rev-parse HEAD)" = "0c26cbf38291f721d271521640c0a3d7fd1c5507"
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: node --test tests/*.test.mjs

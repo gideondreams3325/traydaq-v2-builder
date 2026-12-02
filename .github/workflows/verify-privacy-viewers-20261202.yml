@@ -1,0 +1,38 @@
+name: TRAYDAQ authenticated privacy viewers (synthetic only)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verify-privacy-viewers-20261202.yml']
+permissions:
+  contents: read
+concurrency:
+  group: traydaq-isolated-privacy-viewers
+  cancel-in-progress: false
+jobs:
+  synthetic-viewers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: d17a56959d431b7e98a08f2f05377dff959e3a25
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked SDK and verify synthetic script
+        run: |
+          node --check .github/scripts/privacy-viewer-fixture-20261202.mjs
+          npm ci --prefix private-src --no-audit --no-fund > "$RUNNER_TEMP/privacy-viewer-install.log" 2>&1
+      - name: Verify live authenticated owner, follower, private and blocked access
+        env:
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON || secrets.FIREBASE_SERVICE_ACCOUNT || secrets.FIREBASE_ADMIN_SDK_JSON || secrets.FIREBASE_ADMIN_JSON || secrets.GOOGLE_SERVICE_ACCOUNT_JSON || secrets.GOOGLE_CLOUD_SERVICE_ACCOUNT_JSON || secrets.TRAYDAQ_FIREBASE_SERVICE_ACCOUNT_JSON }}
+          FIREBASE_RTD_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_RTD_SERVICE_ACCOUNT_JSON }}
+        run: node .github/scripts/privacy-viewer-fixture-20261202.mjs

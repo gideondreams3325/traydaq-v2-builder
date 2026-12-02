@@ -1,0 +1,22 @@
+name: Cancel TRAYDAQ user 1.0.84 build
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/cancel-user-1084-86-46797281549.yml']
+permissions:
+  actions: write
+  contents: read
+jobs:
+  cancel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Cancel requested user build only
+        run: |
+          state=$(gh api repos/${{ github.repository }}/actions/runs/46797281549 --jq .status)
+          if [ "$state" != completed ]; then
+            gh api --method POST repos/${{ github.repository }}/actions/runs/46797281549/cancel
+          fi
+          gh api repos/${{ github.repository }}/actions/runs/46797281549 --jq '{status,conclusion}'

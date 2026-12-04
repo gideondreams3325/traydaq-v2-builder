@@ -1,0 +1,53 @@
+name: TRAYDAQ Unicode production verification PR 813
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/google-unicode-live-pr813-20261204.yml']
+permissions:
+  contents: read
+jobs:
+  production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: 7a86bf0522b8b40d0f9cd62d581743920413b651
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify public post API and live Google JSON-LD
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const id='f41a77cd-749b-4493-87f8-a8e5f8589431';
+          const source=readFileSync('private-src/worker/publicSearch.js','utf8');
+          const key=source.match(/const KEY='([^']+)'/)[1];
+          const url='https://traydaq.com/discover/posts/'+id;
+          const invalid=/[\uD800-\uDFFF\uFFFD]/u;
+          const api=await fetch('https://qpcsruhwqhniprakpoox.supabase.co/functions/v1/firebase-public-post-preview?id='+id,{headers:{apikey:key},signal:AbortSignal.timeout(20000)});
+          assert.equal(api.status,200,'Public post API status');
+          const p=await api.json();
+          assert.equal(p.id,id);
+          assert.ok(!invalid.test(p.title)&&!invalid.test(p.caption),'API emits valid Unicode');
+          console.log('Public post API: PASS');
+          const response=await fetch(url,{headers:{'User-Agent':'Mozilla/5.0 (compatible; TRAYDAQ-SEO-Verification/1.0)'},signal:AbortSignal.timeout(20000)});
+          assert.equal(response.status,200,'Public watch page status');
+          const html=await response.text();
+          const blocks=[...html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
+          assert.ok(blocks.length,'Missing JSON-LD');
+          for(const block of blocks){
+            assert.ok(!invalid.test(block[1]),'Invalid Unicode in structured data');
+            const schema=JSON.parse(block[1]);
+            assert.ok(!invalid.test(JSON.stringify(schema).replace(/\\u[dD][89a-fA-F][0-9a-fA-F]{2}/g,'\uFFFD')),'Invalid escaped Unicode');
+          }
+          const schemas=blocks.map(b=>JSON.parse(b[1]));
+          assert.ok(schemas.some(s=>s['@type']==='VideoObject'&&s.url===url&&s.name&&s.description),'Expected public video structured data');
+          console.log('Live public page JSON-LD: PASS');
+          NODE

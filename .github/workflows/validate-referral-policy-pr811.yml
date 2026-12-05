@@ -1,0 +1,70 @@
+name: TrayGrow referral policy PR811 validation
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/validate-referral-policy-pr811.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  web-legal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: private-src
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: "3d1e6a6a280c017555d93d946c88316865a1117a"
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: test "$(git rev-parse HEAD)" = "3d1e6a6a280c017555d93d946c88316865a1117a"
+      - run: npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1 || { echo 'Dependency install failed'; exit 1; }
+      - name: Policy and referral regression
+        run: |
+          node --test tests/traygrow-*.test.mjs tests/public-legal-routing.test.mjs tests/standalone-legal-cloudflare.test.mjs tests/google-sitemap-build.test.mjs tests/staff-iphone-*.test.mjs > "$RUNNER_TEMP/tests.log" 2>&1 || { grep -E '^(not ok|# (tests|pass|fail))' "$RUNNER_TEMP/tests.log" | cut -c1-180; exit 1; }
+          grep -E '^# (tests|pass|fail)' "$RUNNER_TEMP/tests.log"
+      - name: Typecheck web and Staff iPhone
+        run: npm run typecheck && npm run typecheck:staff
+      - name: Build legal, customer and Staff web
+        run: npm run build:legal && npm run build && npm run build:staff
+      - name: Parse member backend
+        run: node_modules/.bin/esbuild supabase/functions/firebase-traygrow/index.ts --bundle --platform=neutral --format=esm '--external:npm:*' --outfile=/tmp/traygrow.mjs
+  native-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: private-src
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: "3d1e6a6a280c017555d93d946c88316865a1117a"
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: test "$(git rev-parse HEAD)" = "3d1e6a6a280c017555d93d946c88316865a1117a"
+      - name: Member Android source regression
+        working-directory: private-src/mobile
+        run: |
+          npm ci --no-audit --no-fund > "$RUNNER_TEMP/mobile-install.log" 2>&1 || { echo 'Member dependencies failed'; exit 1; }
+          npm run typecheck
+          node --test tests/*.test.mjs > "$RUNNER_TEMP/mobile-tests.log" 2>&1 || { grep -E '^(not ok|# (tests|pass|fail))' "$RUNNER_TEMP/mobile-tests.log" | cut -c1-180; exit 1; }
+          grep -E '^# (tests|pass|fail)' "$RUNNER_TEMP/mobile-tests.log"
+      - name: Staff Android source regression
+        working-directory: private-src/admin-native
+        run: |
+          npm install --no-audit --no-fund > "$RUNNER_TEMP/staff-install.log" 2>&1 || { echo 'Staff dependencies failed'; exit 1; }
+          npm run typecheck
+          node --test tests/*.test.mjs > "$RUNNER_TEMP/staff-tests.log" 2>&1 || { grep -E '^(not ok|# (tests|pass|fail))' "$RUNNER_TEMP/staff-tests.log" | cut -c1-180; exit 1; }
+          grep -E '^# (tests|pass|fail)' "$RUNNER_TEMP/staff-tests.log"

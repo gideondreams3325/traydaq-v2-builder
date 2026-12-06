@@ -1,0 +1,32 @@
+name: TRAYDAQ legal referral live audit
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/audit-live-referral-policy.yml']
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Read public legal URLs without credentials
+        run: |
+          node --input-type=module <<'NODE'
+          const routes=['https://legal.traydaq.com/','https://legal.traydaq.com/terms/','https://legal.traydaq.com/referral-policy','https://legal.traydaq.com/referral-policy/','https://legal.traydaq.com/referral-policy/index.html','https://traydaq.com/referral-policy/'];
+          let canonical=false;
+          for(const url of routes){
+            try{
+              const response=await fetch(url,{redirect:'follow',cache:'no-store',headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(12000)});
+              const html=await response.text();
+              const heading=html.match(/<h1[^>]*>([^<]{1,150})<\/h1>/i)?.[1]||'none';
+              const hasPolicy=html.includes('<h1>TrayGrow Referral and Rewards Policy</h1>')&&html.includes('Version 2026-12-02');
+              console.log(JSON.stringify({url,status:response.status,heading,hasPolicy,hubLink:html.includes('href="/referral-policy/"'),cache:response.headers.get('cf-cache-status')}));
+              if(url==='https://legal.traydaq.com/referral-policy/'&&response.ok&&hasPolicy)canonical=true;
+            }catch{console.log(JSON.stringify({url,error:'Request failed'}));}
+          }
+          if(!canonical)process.exitCode=1;
+          NODE

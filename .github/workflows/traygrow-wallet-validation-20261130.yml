@@ -1,6 +1,9 @@
 name: TrayGrow full source and discovery validation
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/traygrow-wallet-validation-20261130.yml']
   push:
     branches: [main]
     paths: ['.github/workflows/traygrow-wallet-validation-20261130.yml']
@@ -17,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: faac9aa25143deb2255d16fefc4101a374fc0301
+          ref: 276cdf9ded65ee4c8b30e6cfb0b58dc2f5398703
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -26,9 +29,9 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: private-src/package-lock.json
-      - run: test "$(git rev-parse HEAD)" = "faac9aa25143deb2255d16fefc4101a374fc0301"
+      - run: test "$(git rev-parse HEAD)" = "276cdf9ded65ee4c8b30e6cfb0b58dc2f5398703"
       - run: npm ci --no-audit --no-fund
-      - run: node --test tests/traygrow-policy.test.mjs tests/traygrow-ledger.test.mjs tests/traygrow-boost.test.mjs tests/traygrow-qr.test.mjs tests/traygrow-discovery-privacy.test.mjs
+      - run: node --test tests/traygrow-policy.test.mjs tests/traygrow-ledger.test.mjs tests/traygrow-boost.test.mjs tests/traygrow-qr.test.mjs tests/traygrow-discovery-privacy.test.mjs tests/traygrow-interface-activation.test.mjs
       - run: npm run typecheck
       - run: node_modules/.bin/esbuild supabase/functions/firebase-traygrow/index.ts --bundle --platform=neutral --format=esm '--external:npm:*' --outfile=/tmp/traygrow-check.mjs
       - run: node_modules/.bin/esbuild supabase/functions/firebase-admin-workspace/index.ts --bundle --platform=neutral --format=esm '--external:npm:*' --outfile=/tmp/traygrow-staff-check.mjs
@@ -48,7 +51,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: faac9aa25143deb2255d16fefc4101a374fc0301
+          ref: 276cdf9ded65ee4c8b30e6cfb0b58dc2f5398703
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -57,7 +60,7 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: private-src/mobile/package-lock.json
-      - run: test "$(git rev-parse HEAD)" = "faac9aa25143deb2255d16fefc4101a374fc0301"
+      - run: test "$(git rev-parse HEAD)" = "276cdf9ded65ee4c8b30e6cfb0b58dc2f5398703"
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: node --test tests/*.test.mjs
@@ -71,14 +74,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: faac9aa25143deb2255d16fefc4101a374fc0301
+          ref: 276cdf9ded65ee4c8b30e6cfb0b58dc2f5398703
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: test "$(git rev-parse HEAD)" = "faac9aa25143deb2255d16fefc4101a374fc0301"
+      - run: test "$(git rev-parse HEAD)" = "276cdf9ded65ee4c8b30e6cfb0b58dc2f5398703"
       - run: npm install --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run test:security

@@ -1,0 +1,67 @@
+name: Guest public rich campaign validation
+on:
+  push:
+    paths:
+      - '.github/workflows/validate-guest-rich-campaigns.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [android, staff]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: "cce3fc0a440fe8e7bbc334a2a5c49c858d6213c4"
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install exact candidate
+        working-directory: private-src
+        run: |
+          test "$(git rev-parse HEAD)" = "cce3fc0a440fe8e7bbc334a2a5c49c858d6213c4"
+          if [ "${{ matrix.platform }}" = android ]; then cd mobile; else cd admin-native; fi
+          npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1
+      - name: Typecheck
+        working-directory: private-src
+        run: |
+          if [ "${{ matrix.platform }}" = android ]; then cd mobile; else cd admin-native; fi
+          result=0
+          npm run typecheck > "$RUNNER_TEMP/typecheck.log" 2>&1 || result=$?
+          if [ "$result" = 0 ]; then echo "PASS: typecheck"; else grep -oE 'TS[0-9]{4}' "$RUNNER_TEMP/typecheck.log" | sort | uniq -c || true; fi
+          exit "$result"
+      - name: Regression suite
+        working-directory: private-src
+        run: |
+          result=0
+          if [ "${{ matrix.platform }}" = android ]; then
+            cd mobile
+            node --test tests/*.test.mjs > "$RUNNER_TEMP/tests.log" 2>&1 || result=$?
+          else
+            cd admin-native
+            node --test tests/*.test.mjs > "$RUNNER_TEMP/tests.log" 2>&1 || result=$?
+          fi
+          grep -E '^# (tests|pass|fail|cancelled|skipped) |^not ok ' "$RUNNER_TEMP/tests.log" || true
+          exit "$result"
+      - name: Check Edge Functions
+        if: matrix.platform == 'staff'
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Typecheck campaign endpoints
+        if: matrix.platform == 'staff'
+        working-directory: private-src
+        run: |
+          result=0
+          deno check supabase/functions/firebase-guest-campaign-register/index.ts supabase/functions/firebase-staff-campaign-deliver/index.ts > "$RUNNER_TEMP/edge.log" 2>&1 || result=$?
+          if [ "$result" = 0 ]; then echo "PASS: edge typecheck"; else grep -E 'TS[0-9]{4}|error: ' "$RUNNER_TEMP/edge.log" | head -15 || true; fi
+          exit "$result"

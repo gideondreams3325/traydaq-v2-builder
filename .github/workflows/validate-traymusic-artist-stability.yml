@@ -1,0 +1,41 @@
+name: Validate TrayMusic artist stability
+on:
+  push:
+    paths:
+      - .github/workflows/validate-traymusic-artist-stability.yml
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: "ea9e7d769322c5a9e30bf6fd239f11fb5afc53ac"
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate exact candidate and install native dependencies
+        working-directory: private-src
+        run: |
+          test "$(git rev-parse HEAD)" = "ea9e7d769322c5a9e30bf6fd239f11fb5afc53ac"
+          cd mobile
+          npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1
+      - name: Native typecheck
+        working-directory: private-src/mobile
+        run: |
+          npm run typecheck > "$RUNNER_TEMP/typecheck.log" 2>&1 || { echo "Native typecheck failed"; exit 1; }
+          echo "PASS native typecheck"
+      - name: Install root test dependencies
+        working-directory: private-src
+        run: npm ci --no-audit --no-fund > "$RUNNER_TEMP/root-install.log" 2>&1
+      - name: Artist verification and lifecycle regression
+        working-directory: private-src
+        run: |
+          node --test tests/music-artist-owner-blue-check.test.mjs tests/browse-scroll-parity.test.mjs tests/traymusic-emerald-player.test.mjs > "$RUNNER_TEMP/test.log" 2>&1 || { echo "Regression failed"; grep -E '^not ok ' "$RUNNER_TEMP/test.log" | cut -c1-100; exit 1; }
+          grep -E '^# (tests|pass|fail) ' "$RUNNER_TEMP/test.log"

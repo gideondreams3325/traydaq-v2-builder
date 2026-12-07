@@ -30,7 +30,7 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "cce3fc0a440fe8e7bbc334a2a5c49c858d6213c4"
           if [ "${{ matrix.platform }}" = android ]; then cd mobile; else cd admin-native; fi
-          npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1
+          if [ "${{ matrix.platform }}" = staff ]; then npm install --no-package-lock --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1; else npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1; fi
       - name: Typecheck
         working-directory: private-src
         run: |

@@ -1,0 +1,46 @@
+name: Staff web startup budget validation
+on:
+  push:
+    paths:
+      - '.github/workflows/staff-web-startup-budget-20261207.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: da76e6331969a7af332790cb5c02239c57b0f099
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: npm ci --no-audit --no-fund > /tmp/install.log 2>&1
+      - name: Type checks
+        run: |
+          npm run typecheck:staff > /tmp/staff-type.log 2>&1
+          npm run typecheck > /tmp/user-type.log 2>&1
+      - name: Regression tests
+        run: |
+          set +e
+          npm test > /tmp/tests.log 2>&1
+          rc=$?
+          grep -E '^# (tests|pass|fail|cancelled|skipped) |^not ok ' /tmp/tests.log || true
+          exit "$rc"
+      - name: Customer and embedded staff production build
+        run: |
+          npm run build > /tmp/build.log 2>&1
+          grep -E 'Startup JavaScript|Staff startup JavaScript|Some chunks are larger' /tmp/build.log || true
+          ! grep -q 'Some chunks are larger' /tmp/build.log
+          find dist/__staff_iphone/assets -name '*.js' -printf '%s\n' | sort -nr | head -1
+      - name: Staff standalone production build
+        run: |
+          npm run build:staff > /tmp/staff.log 2>&1
+          grep -E 'Staff startup JavaScript|Some chunks are larger' /tmp/staff.log || true
+          ! grep -q 'Some chunks are larger' /tmp/staff.log
+          find dist-staff/assets -name '*.js' -printf '%s\n' | sort -nr | head -1

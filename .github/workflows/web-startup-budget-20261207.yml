@@ -1,0 +1,45 @@
+name: Traydaq web startup bundle regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/web-startup-budget-20261207.yml']
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: e3e4029cf3748359f4682d0107d6f4dd639e4ad0
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          path: private-src
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked dependencies
+        working-directory: private-src
+        run: npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1
+      - name: Typecheck web and run all regressions
+        working-directory: private-src
+        run: |
+          npm run typecheck > "$RUNNER_TEMP/typecheck.log" 2>&1 || { echo "::error::Web typecheck failed"; exit 1; }
+          npm test > "$RUNNER_TEMP/tests.log" 2>&1 && status=0 || status=$?
+          grep -E '^# (tests|pass|fail|skipped) [0-9]+$' "$RUNNER_TEMP/tests.log" || true
+          if [ "$status" != 0 ]; then
+            grep -E '^not ok [0-9]+ - ' "$RUNNER_TEMP/tests.log" | cut -c1-240 || true
+            exit "$status"
+          fi
+      - name: Production build and startup budget
+        working-directory: private-src
+        run: |
+          npm run build > "$RUNNER_TEMP/build.log" 2>&1 && status=0 || status=$?
+          grep -E 'Startup JavaScript \(all static chunks\): [0-9]+ gzip bytes|Some chunks are larger than' "$RUNNER_TEMP/build.log" || true
+          if [ "$status" != 0 ]; then echo "::error::Production web build or startup budget failed"; exit "$status"; fi
+          test -s dist/index.html
+          if grep -q 'Some chunks are larger than' "$RUNNER_TEMP/build.log"; then echo "::error::Oversized production chunk"; exit 1; fi
+          echo "PASS: Production web build without oversized chunks"

@@ -1,0 +1,87 @@
+name: Traydaq optimized customer web release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/web-startup-budget-release-20261207.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: traydaq-v2-existing-customer-worker
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: private-src
+    env:
+      CF_PAGES_COMMIT_SHA: "1dbacdc00508b0034f255131a315fd6603fd1364"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: 1dbacdc00508b0034f255131a315fd6603fd1364
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          path: private-src
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate existing production target and exact merged source
+        run: |
+          test "$(git rev-parse HEAD)" = "$CF_PAGES_COMMIT_SHA"
+          node --input-type=module -e "import {readFileSync} from 'node:fs';const c=JSON.parse(readFileSync('wrangler.jsonc','utf8'));if(c.name!=='traydaq-v2'||c.main!=='./worker/seo.js'||c.assets?.directory!=='./dist')throw Error('Unexpected Cloudflare target');"
+      - name: Rebuild merged source with locked dependencies
+        run: |
+          npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1
+          npm run build > "$RUNNER_TEMP/build.log" 2>&1 && status=0 || status=$?
+          grep -E 'Startup JavaScript \(all static chunks\): [0-9]+ gzip bytes' "$RUNNER_TEMP/build.log" || true
+          if [ "$status" != 0 ]; then echo "::error::Build failed"; exit "$status"; fi
+          node --input-type=module <<'NODE'
+          import {readdirSync,statSync} from 'node:fs';
+          const largest=Math.max(...readdirSync('dist/assets').filter(f=>f.endsWith('.js')).map(f=>statSync('dist/assets/'+f).size));
+          console.log('Largest customer web chunk: '+largest+' bytes');
+          if(largest>500000)throw Error('Oversized customer web chunk');
+          NODE
+      - name: Confirm existing customer Worker (read-only)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/verify-existing-customer-worker.mjs
+      - name: Deploy existing customer Worker only
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@4.45.0 deploy --config wrangler.jsonc > "$RUNNER_TEMP/deploy.log" 2>&1 || { echo "::error::Cloudflare deployment failed"; exit 1; }
+          echo "Customer Worker deployment succeeded."
+      - name: Verify live customer startup assets match merged build
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          const expected=process.env.CF_PAGES_COMMIT_SHA;
+          const html=readFileSync('dist/index.html','utf8');
+          const assets=[...html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.js)"/g)].map(m=>m[1]);
+          if(!assets.length)throw Error('No entry assets');
+          for(let i=0;i<12;i++){
+            try{
+              const base='https://traydaq.com';
+              const suffix='?verify='+expected+'&attempt='+i;
+              const version=await fetch(base+'/app-version.json'+suffix,{cache:'no-store',signal:AbortSignal.timeout(15000)});
+              const state=await version.json();
+              if(!version.ok||state.version!==expected)throw Error('Version not active');
+              const page=await fetch(base+'/'+suffix,{cache:'no-store',signal:AbortSignal.timeout(15000)});
+              const body=await page.text();
+              if(!page.ok||!assets.every(a=>body.includes(a)))throw Error('Entry mismatch');
+              for(const asset of assets){
+                const remote=await fetch(base+asset,{signal:AbortSignal.timeout(15000)});
+                if(!remote.ok||!Buffer.from(await remote.arrayBuffer()).equals(readFileSync('dist'+asset)))throw Error('Asset mismatch');
+              }
+              console.log('PASS: live customer version and '+assets.length+' startup JS assets match merged source.');
+              process.exit(0);
+            }catch{await new Promise(r=>setTimeout(r,5000));}
+          }
+          throw Error('Live customer assets not yet confirmed');
+          NODE

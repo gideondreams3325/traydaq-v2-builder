@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "cce3fc0a440fe8e7bbc334a2a5c49c858d6213c4"
+          ref: "79b9d08c16228e71617420643c8bee3d6c922817"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -28,7 +28,7 @@ jobs:
       - name: Install exact candidate
         working-directory: private-src
         run: |
-          test "$(git rev-parse HEAD)" = "cce3fc0a440fe8e7bbc334a2a5c49c858d6213c4"
+          test "$(git rev-parse HEAD)" = "79b9d08c16228e71617420643c8bee3d6c922817"
           if [ "${{ matrix.platform }}" = android ]; then cd mobile; else cd admin-native; fi
           if [ "${{ matrix.platform }}" = staff ]; then npm install --no-package-lock --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1; else npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1; fi
       - name: Typecheck
@@ -62,6 +62,6 @@ jobs:
         working-directory: private-src
         run: |
           result=0
-          deno check supabase/functions/firebase-guest-campaign-register/index.ts supabase/functions/firebase-staff-campaign-deliver/index.ts > "$RUNNER_TEMP/edge.log" 2>&1 || result=$?
-          if [ "$result" = 0 ]; then echo "PASS: edge typecheck"; else grep -E 'TS[0-9]{4}|error: ' "$RUNNER_TEMP/edge.log" | head -15 || true; fi
+          deno check --no-config --node-modules-dir=auto supabase/functions/firebase-guest-campaign-register/index.ts supabase/functions/firebase-staff-campaign-deliver/index.ts > "$RUNNER_TEMP/edge.log" 2>&1 || result=$?
+          if [ "$result" = 0 ]; then echo "PASS: edge typecheck"; else grep -Ei 'TS[0-9]{4}|error|failed' "$RUNNER_TEMP/edge.log" | head -15 || true; fi
           exit "$result"

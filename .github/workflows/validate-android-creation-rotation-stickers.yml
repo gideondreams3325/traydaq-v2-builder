@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "8c54b8fef5467cc3635526971e6a853fbecc119f"
+          ref: "115a4cdabbcbf8a6e1d640c78a10b09ad6728d23"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -23,7 +23,7 @@ jobs:
       - name: Install exact candidate
         working-directory: private-src/mobile
         run: |
-          test "$(git rev-parse HEAD)" = "8c54b8fef5467cc3635526971e6a853fbecc119f"
+          test "$(git rev-parse HEAD)" = "115a4cdabbcbf8a6e1d640c78a10b09ad6728d23"
           npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1 || { echo 'Dependency install failed'; exit 1; }
       - name: Android TypeScript and regression suite
         working-directory: private-src/mobile
@@ -35,7 +35,7 @@ jobs:
           node --test tests/*.test.mjs > "$RUNNER_TEMP/tests.log" 2>&1
           tests_rc=$?
           grep -E '^(not ok [0-9]+|# (tests|pass|fail) [0-9]+)' "$RUNNER_TEMP/tests.log" | cut -c1-160 | head -80 || true
-          grep -E "^  (location:|failureType:|code:|operator:)" "$RUNNER_TEMP/tests.log" | cut -c1-160 | head -60 || true
+          grep -E "^  (location:|failureType:|code:|operator:|error:)" "$RUNNER_TEMP/tests.log" | cut -c1-160 | head -60 || true
           echo "typecheck=$ts_rc tests=$tests_rc"
           test "$ts_rc" -eq 0 && test "$tests_rc" -eq 0
       - name: Check resolved Expo config and Android plugin

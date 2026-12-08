@@ -1,0 +1,49 @@
+name: Validate TrayMusic smart next
+on:
+  push:
+    paths:
+      - .github/workflows/validate-traymusic-smart-next.yml
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        platform: [android, web]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: "aadbae5971dd7133f5dc0139d8b9f143e9f90d19"
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install exact candidate
+        working-directory: private-src
+        run: |
+          test "$(git rev-parse HEAD)" = "aadbae5971dd7133f5dc0139d8b9f143e9f90d19"
+          if [ "${{ matrix.platform }}" = android ]; then cd mobile; fi
+          npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1
+      - name: Typecheck
+        working-directory: private-src
+        run: |
+          if [ "${{ matrix.platform }}" = android ]; then cd mobile; fi
+          npm run typecheck > "$RUNNER_TEMP/typecheck.log" 2>&1 || { grep -E 'TS[0-9]{4}' "$RUNNER_TEMP/typecheck.log" | cut -c1-170 | head -20; exit 1; }
+          echo "PASS typecheck"
+      - name: Native security and music regression
+        if: matrix.platform == 'android'
+        working-directory: private-src/mobile
+        run: |
+          node --test tests/security.test.mjs tests/music-jobs-events-audit.test.mjs > "$RUNNER_TEMP/native-test.log" 2>&1 || { grep -E '^not ok ' "$RUNNER_TEMP/native-test.log" | cut -c1-100; exit 1; }
+          grep -E '^# (tests|pass|fail) ' "$RUNNER_TEMP/native-test.log"
+      - name: Shared smart queue and existing playback regression
+        if: matrix.platform == 'web'
+        working-directory: private-src
+        run: |
+          node --test tests/traymusic-smart-next.test.mjs tests/traymusic-discovery-20261127.test.mjs tests/music-artist-owner-blue-check.test.mjs tests/browse-scroll-parity.test.mjs tests/traymusic-emerald-player.test.mjs > "$RUNNER_TEMP/test.log" 2>&1 || { grep -E '^not ok ' "$RUNNER_TEMP/test.log" | cut -c1-100; exit 1; }
+          grep -E '^# (tests|pass|fail) ' "$RUNNER_TEMP/test.log"

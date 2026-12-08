@@ -1,0 +1,37 @@
+name: Validate Android navigation stability
+on:
+  push:
+    paths:
+      - .github/workflows/validate-android-navigation-stability.yml
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: "b2c50aafb768ab4977291372ec2c0d5aedf57742"
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install exact private source
+        working-directory: private-src/mobile
+        run: |
+          test "$(git rev-parse HEAD)" = "b2c50aafb768ab4977291372ec2c0d5aedf57742"
+          npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1 || { echo 'Dependency install failed'; exit 1; }
+      - name: Android typecheck
+        working-directory: private-src/mobile
+        run: |
+          npm run typecheck > "$RUNNER_TEMP/typecheck.log" 2>&1 || { grep -E 'TS[0-9]{4}' "$RUNNER_TEMP/typecheck.log" | cut -c1-150 | head -30; exit 1; }
+          echo "PASS typecheck"
+      - name: Navigation regression
+        working-directory: private-src/mobile
+        run: |
+          node --test tests/android-sliding-navigation-20261129.test.mjs tests/security.test.mjs > "$RUNNER_TEMP/tests.log" 2>&1 || { grep -E '^not ok ' "$RUNNER_TEMP/tests.log" | cut -c1-130; exit 1; }
+          grep -E '^# (tests|pass|fail) ' "$RUNNER_TEMP/tests.log"

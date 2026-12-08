@@ -1,0 +1,45 @@
+name: Validate Android creation rotation and stickers
+on:
+  push:
+    paths:
+      - .github/workflows/validate-android-creation-rotation-stickers.yml
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: "06d9f85060236ba25facc1c62ec8ce4b0bf3aea1"
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install exact candidate
+        working-directory: private-src/mobile
+        run: |
+          test "$(git rev-parse HEAD)" = "06d9f85060236ba25facc1c62ec8ce4b0bf3aea1"
+          npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1 || { echo 'Dependency install failed'; exit 1; }
+      - name: Android TypeScript and regression suite
+        working-directory: private-src/mobile
+        run: |
+          set +e
+          npm run typecheck > "$RUNNER_TEMP/ts.log" 2>&1
+          ts_rc=$?
+          grep -E 'TS[0-9]{4}' "$RUNNER_TEMP/ts.log" | cut -c1-170 | head -40 || true
+          node --test tests/*.test.mjs > "$RUNNER_TEMP/tests.log" 2>&1
+          tests_rc=$?
+          grep -E '^(not ok [0-9]+|# (tests|pass|fail) [0-9]+)' "$RUNNER_TEMP/tests.log" | cut -c1-160 | head -80 || true
+          echo "typecheck=$ts_rc tests=$tests_rc"
+          test "$ts_rc" -eq 0 && test "$tests_rc" -eq 0
+      - name: Check resolved Expo config and Android plugin
+        working-directory: private-src/mobile
+        run: |
+          node -e "const p=require('./plugins/withForegroundKeepAwake'); const s='super.onCreate(null)'; if(!p.keepAwake(s).includes('FLAG_KEEP_SCREEN_ON') || p.keepAwake(p.keepAwake(s))!==p.keepAwake(s)) process.exit(1)"
+          npx expo config --type public > "$RUNNER_TEMP/expo.log" 2>&1 || { echo 'Expo configuration failed'; exit 1; }
+          echo "PASS Android configuration"

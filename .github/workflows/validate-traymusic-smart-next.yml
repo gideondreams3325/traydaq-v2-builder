@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "aadbae5971dd7133f5dc0139d8b9f143e9f90d19"
+          ref: "65f72714c5e976ad543b527a314b33d448af01fa"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -26,7 +26,7 @@ jobs:
       - name: Install exact candidate
         working-directory: private-src
         run: |
-          test "$(git rev-parse HEAD)" = "aadbae5971dd7133f5dc0139d8b9f143e9f90d19"
+          test "$(git rev-parse HEAD)" = "65f72714c5e976ad543b527a314b33d448af01fa"
           if [ "${{ matrix.platform }}" = android ]; then cd mobile; fi
           npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1
       - name: Typecheck
@@ -45,5 +45,5 @@ jobs:
         if: matrix.platform == 'web'
         working-directory: private-src
         run: |
-          node --test tests/traymusic-smart-next.test.mjs tests/traymusic-discovery-20261127.test.mjs tests/music-artist-owner-blue-check.test.mjs tests/browse-scroll-parity.test.mjs tests/traymusic-emerald-player.test.mjs > "$RUNNER_TEMP/test.log" 2>&1 || { grep -E '^not ok ' "$RUNNER_TEMP/test.log" | cut -c1-100; exit 1; }
+          node --test tests/traymusic-smart-next.test.mjs tests/traymusic-discovery-20261127.test.mjs tests/music-artist-owner-blue-check.test.mjs tests/browse-scroll-parity.test.mjs tests/traymusic-emerald-player.test.mjs tests/guest-browsing-music-access.test.mjs tests/continuous-music-contextual-search-20261111.test.mjs tests/web-music-mini-player-window-navigation-20261111.test.mjs tests/web-music-mini-player-window-menu-20261111.test.mjs tests/web-media-music-parity.test.mjs > "$RUNNER_TEMP/test.log" 2>&1 || { grep -E '^not ok ' "$RUNNER_TEMP/test.log" | cut -c1-100; exit 1; }
           grep -E '^# (tests|pass|fail) ' "$RUNNER_TEMP/test.log"

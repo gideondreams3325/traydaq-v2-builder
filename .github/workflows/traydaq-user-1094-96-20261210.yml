@@ -43,7 +43,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "9389cd041d33780dc938b18564c94c9bbc84f31c"
           npm ci --no-audit --no-fund
           npm run typecheck
-          npm test > "$RUNNER_TEMP/web-tests.log" 2>&1 || { grep -E '^(not ok|# (tests|pass|fail))' "$RUNNER_TEMP/web-tests.log" | cut -c1-180 | head -80 || true; exit 1; }
+          npm test > "$RUNNER_TEMP/web-tests.log" 2>&1 || { grep -E '^(not ok|# (tests|pass|fail)|  location:|    location:|    operator:|  operator:|    expected:|  expected:|    stack:|      .*\.test\.mjs:[0-9]+:[0-9]+)' "$RUNNER_TEMP/web-tests.log" | cut -c1-180 | head -80 || true; exit 1; }
           grep -E '^# (tests|pass|fail)' "$RUNNER_TEMP/web-tests.log"
           npm run build
   signed-aab:
@@ -161,7 +161,7 @@ jobs:
           npx expo install --check
           npx expo-doctor
           node -e 'for(const p of ["expo","react-native","react"]) console.log(p,require(p+"/package.json").version)'
-          node --test tests/*.test.mjs > "$RUNNER_TEMP/native-tests.log" 2>&1 || { grep -E '^(not ok|# (tests|pass|fail))' "$RUNNER_TEMP/native-tests.log" | cut -c1-180 | head -60 || true; exit 1; }
+          node --test tests/*.test.mjs > "$RUNNER_TEMP/native-tests.log" 2>&1 || { grep -E '^(not ok|# (tests|pass|fail)|  location:|    location:|    operator:|  operator:|    expected:|  expected:|    stack:|      .*\.test\.mjs:[0-9]+:[0-9]+)' "$RUNNER_TEMP/native-tests.log" | cut -c1-180 | head -60 || true; exit 1; }
           grep -E '^# (tests|pass|fail)' "$RUNNER_TEMP/native-tests.log"
           npm run typecheck
 

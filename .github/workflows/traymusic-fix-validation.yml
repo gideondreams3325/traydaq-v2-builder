@@ -1,0 +1,32 @@
+name: Traymusic Android fix validation
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/traymusic-fix-validation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: 55071bf54d701f58507a3fbbf2e5c48fb4d93c0a
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          path: private-src
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install native dependencies
+        working-directory: private-src/mobile
+        run: npm ci > "$RUNNER_TEMP/install.log" 2>&1 || { echo "::error::Native dependency installation failed"; exit 1; }
+      - name: Android TypeScript validation
+        working-directory: private-src/mobile
+        run: npm run typecheck > "$RUNNER_TEMP/typecheck.log" 2>&1 || { echo "::error::Native typecheck failed"; exit 1; }
+      - name: Android JavaScript export
+        working-directory: private-src/mobile
+        run: npm run export:android > "$RUNNER_TEMP/export.log" 2>&1 || { echo "::error::Android export failed"; exit 1; }

@@ -5,7 +5,7 @@ on:
       source_ref:
         description: 'Private TRAYDAQ V2 branch or commit to validate'
         required: true
-        default: 'fix/iphone-trayfeed-layout-20261211'
+        default: 'main'
         type: string
   push:
     branches: [main]

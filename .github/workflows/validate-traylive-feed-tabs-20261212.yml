@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "1dddc98e4d3318c510c7296bdd5b649c97ce9ace"
+          ref: "4569268df9846f0aa08e8d69c4b469816fbc9391"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -28,7 +28,7 @@ jobs:
       - name: Install exact candidate
         working-directory: private-src
         run: |
-          test "$(git rev-parse HEAD)" = "1dddc98e4d3318c510c7296bdd5b649c97ce9ace"
+          test "$(git rev-parse HEAD)" = "4569268df9846f0aa08e8d69c4b469816fbc9391"
           if [ "${{ matrix.platform }}" = android ]; then cd mobile; fi
           npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1
       - name: Typecheck
@@ -50,6 +50,7 @@ jobs:
             npm test > "$RUNNER_TEMP/tests.log" 2>&1 || result=$?
           fi
           grep -E '^# (tests|pass|fail|cancelled|skipped) |^not ok ' "$RUNNER_TEMP/tests.log" || true
+          if [ "$result" != 0 ]; then awk '/^not ok /{printing=1;n=0} printing&&n++<13{print substr($0,1,260)} /^  \.\.\./{printing=0}' "$RUNNER_TEMP/tests.log" | head -220 || true; fi
           exit "$result"
       - name: Web production build
         if: matrix.platform == 'web'

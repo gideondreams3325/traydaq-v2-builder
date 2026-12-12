@@ -1,0 +1,58 @@
+name: TRAYDAQ notification picture validation
+on:
+  push:
+    paths:
+      - '.github/workflows/validate-post-push-20261212.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: "d30ed9aacdb4912d8f21cff3e487760d7e879e15"
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Verify and install exact candidate
+        working-directory: private-src
+        run: |
+          test "$(git rev-parse HEAD)" = "d30ed9aacdb4912d8f21cff3e487760d7e879e15"
+          npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1
+      - name: Real notification codec and full-picture test
+        working-directory: private-src
+        run: |
+          deno eval '
+          import {Image} from "jsr:@matmen/imagescript@3.3.0";
+          import {encodePostPushPicture} from "./supabase/functions/_shared/postPushPicture.ts";
+          for(const [width,height] of [[1800,2600],[2600,1800],[2500,250]]){
+           const image=new Image(width,height).fill(0xe53b2aff);
+           const preview=await encodePostPushPicture(await image.encodePNG());
+           const checked=await Image.decode(preview);
+           if(checked.width!==1080||checked.height!==720||preview.length>950000)throw Error("Invalid output");
+          }
+          console.log("PASS: portrait, landscape and banner JPEGs");
+          ' > "$RUNNER_TEMP/codec.log" 2>&1 || { echo "Codec smoke test failed"; exit 1; }
+          grep 'PASS:' "$RUNNER_TEMP/codec.log"
+      - name: Root and Android notification regression tests
+        working-directory: private-src
+        run: |
+          result=0
+          npm test > "$RUNNER_TEMP/tests.log" 2>&1 || result=$?
+          grep -E '^# (tests|pass|fail|cancelled|skipped) |^not ok ' "$RUNNER_TEMP/tests.log" || true
+          exit "$result"
+      - name: Android notification targeted regressions
+        working-directory: private-src/mobile
+        run: |
+          node --test tests/native-rich-activity-notifications.test.mjs tests/media-rich-push-ai-usernames-video-loop.test.mjs > "$RUNNER_TEMP/mobile.log" 2>&1
+          grep -E '^# (tests|pass|fail) ' "$RUNNER_TEMP/mobile.log"

@@ -1,0 +1,60 @@
+name: TRAYDAQ image transformation validation
+on:
+  push:
+    paths:
+      - '.github/workflows/validate-image-transforms-20261212.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: "fe03f3e41109f3621de7449e859a624e10875c9a"
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Install exact candidate
+        working-directory: private-src
+        run: |
+          test "$(git rev-parse HEAD)" = "fe03f3e41109f3621de7449e859a624e10875c9a"
+          npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1
+      - name: Regression tests
+        working-directory: private-src
+        run: |
+          result=0
+          npm test > "$RUNNER_TEMP/tests.log" 2>&1 || result=$?
+          grep -E '^# (tests|pass|fail|cancelled|skipped) |^not ok ' "$RUNNER_TEMP/tests.log" || true
+          exit "$result"
+      - name: Real image codec smoke test
+        working-directory: private-src
+        run: |
+          deno eval '
+          import {Image} from "jsr:@matmen/imagescript@3.3.0";
+          import {campaignPushPicture} from "./supabase/functions/_shared/campaignPushPicture.ts";
+          const image=new Image(1200,1800);
+          const bytes=await image.encodePNG();
+          let preview;
+          const original="https://example.test/original",url="https://example.test/preview";
+          const store={
+            info:async path=>({data:path==="test.png"?{size:bytes.length,contentType:"image/png"}:preview?{size:preview.length,contentType:"image/jpeg"}:null,error:null}),
+            download:async()=>({data:new Blob([bytes]),error:null}),
+            upload:async(path,data)=>{preview=data;return {error:null}},
+            createSignedUrl:async()=>({data:{signedUrl:url},error:null})
+          };
+          if(await campaignPushPicture(store,"test.png",original)!==url)throw Error("Preview generation failed");
+          const checked=await Image.decode(preview);
+          if(checked.width!==1080||checked.height!==720||preview.length>1000000)throw Error("Invalid push dimensions or size");
+          console.log("PASS: real 1080x720 JPEG preview");
+          ' > "$RUNNER_TEMP/codec.log" 2>&1 || { echo "Codec smoke test failed"; exit 1; }
+          grep 'PASS:' "$RUNNER_TEMP/codec.log"

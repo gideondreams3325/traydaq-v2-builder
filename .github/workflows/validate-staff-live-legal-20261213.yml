@@ -1,0 +1,47 @@
+name: Validate staff-approved live legal
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/validate-staff-live-legal-20261213.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  SOURCE_SHA: d21922201d99764495e090ffefecfedc053789e0
+jobs:
+  legal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: ${{ env.SOURCE_SHA }}
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          path: private-src
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate legal source and routing
+        working-directory: private-src
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          node --test tests/legal-live-approved.test.mjs tests/standalone-legal-cloudflare.test.mjs tests/legal-policy-approval-security.test.mjs tests/owner-legal-route-recovery.test.mjs tests/existing-app-public-legal-parity.test.mjs tests/legal-public-contact-parity.test.mjs tests/legal-refresh-20261125.test.mjs tests/worldwide-id-no-extra-otp.test.mjs mobile/tests/about-legal-verification.test.mjs > "$RUNNER_TEMP/legal-tests.log" 2>&1 || {
+            grep -E '^not ok |^# fail |^# Error:' "$RUNNER_TEMP/legal-tests.log" | cut -c1-180 || true
+            exit 1
+          }
+          echo "PASS: policy tests"
+          npm run build:legal > "$RUNNER_TEMP/legal-build.log" 2>&1
+          echo "PASS: legal build"
+      - name: Check live approval endpoint
+        working-directory: private-src
+        run: |
+          node --input-type=module <<'NODE'
+          import {approvedPolicy} from './worker/legal-approved.js';
+          for (const slug of ['terms','privacy','community-guidelines','delete-account','child-safety','data-retention','copyright','reporting-appeals']) {
+            const d=await approvedPolicy(slug);
+            if(d.version!=='2026-12-13'||!d.sections.length) throw Error('Expected approved version unavailable: '+slug);
+            console.log('PASS: '+slug);
+          }
+          NODE

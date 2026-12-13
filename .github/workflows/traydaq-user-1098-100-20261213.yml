@@ -25,7 +25,7 @@ jobs:
       CI: "1"
       NODE_OPTIONS: "--max-old-space-size=6144"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           repository: gideondreams3325/traydaq-v2
           ref: "02689704cf1991645ca7b887df770c685f0dd550"
@@ -33,9 +33,10 @@ jobs:
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
           fetch-depth: 1
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: "22"
+          package-manager-cache: false
       - name: Verify exact private revision and run full web checks
         working-directory: private-src
         run: |
@@ -51,7 +52,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           repository: gideondreams3325/traydaq-v2
           ref: "02689704cf1991645ca7b887df770c685f0dd550"
@@ -59,9 +60,10 @@ jobs:
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
           fetch-depth: 1
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: "22"
+          package-manager-cache: false
       - name: Validate Android sources
         working-directory: private-src/mobile
         run: |
@@ -90,7 +92,7 @@ jobs:
         working-directory: private-src/mobile
     steps:
       - name: Checkout latest private TRAYDAQ V2 user code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
         with:
           repository: gideondreams3325/traydaq-v2
           ref: "02689704cf1991645ca7b887df770c685f0dd550"
@@ -113,33 +115,33 @@ jobs:
           test "$(git -C .. rev-parse HEAD)" = "$TRAYDAQ_SOURCE_SHA"
           echo "Source commit: $TRAYDAQ_SOURCE_SHA"
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
           java-version: "17"
-      - uses: actions/setup-node@v4
+          problem-matcher: true
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: "22"
+          package-manager-cache: false
 
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4.0.4
         with:
           packages: platform-tools
+          cmdline-tools-version: "12266719"
 
       - name: Validate existing TRAYDAQ V2 release signing key
         env:
           KEY_B64: ${{ secrets.TRAYDAQ_V2_UPLOAD_KEYSTORE_B64 }}
           STORE_PASS: ${{ secrets.TRAYDAQ_V2_UPLOAD_KEYSTORE_PASSWORD }}
           KEY_PASS: ${{ secrets.TRAYDAQ_V2_UPLOAD_KEY_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.TRAYDAQ_V2_UPLOAD_KEY_ALIAS }}
+          # Alias is part of the verified upload-keystore identity; it is not a password.
+          KEY_ALIAS: traydaq-v2-upload
         run: |
           set -euo pipefail
           for field in KEY_B64 STORE_PASS KEY_PASS; do
             if [[ -z "${!field:-}" ]]; then echo "::error::Existing signing secret $field is missing"; exit 1; fi
           done
-          if [[ -n "$KEY_ALIAS" && "$KEY_ALIAS" != "traydaq-v2-upload" ]]; then
-            echo "::warning::Alias secret differs from the verified JKS alias; using the original alias."
-          fi
-          KEY_ALIAS=traydaq-v2-upload
           umask 077
           export TRAYDAQ_UPLOAD_KEYSTORE="$RUNNER_TEMP/traydaq-existing-upload.jks"
           printf '%s' "$KEY_B64" | base64 --decode > "$TRAYDAQ_UPLOAD_KEYSTORE"
@@ -564,7 +566,7 @@ jobs:
           sha256sum "$AAB"
 
       - name: Save signed user AAB, compatible APK and public verification evidence
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: TRAYDAQ-V2-User-1.0.98-100-Release-Candidate
           path: private-src/mobile/play-release/

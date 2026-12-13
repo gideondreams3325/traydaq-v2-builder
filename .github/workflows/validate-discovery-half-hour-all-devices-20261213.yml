@@ -1,0 +1,69 @@
+name: TRAYDAQ half-hour member and guest notification validation
+on:
+  push:
+    paths:
+      - '.github/workflows/validate-discovery-half-hour-all-devices-20261213.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [web, android]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: "ea00bb6718f3dd056bab9bf57ee4559979daab8b"
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install exact candidate
+        working-directory: private-src
+        run: |
+          test "$(git rev-parse HEAD)" = "ea00bb6718f3dd056bab9bf57ee4559979daab8b"
+          if [ "${{ matrix.platform }}" = android ]; then cd mobile; fi
+          npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1
+      - name: Typecheck
+        working-directory: private-src
+        run: |
+          if [ "${{ matrix.platform }}" = android ]; then cd mobile; fi
+          result=0
+          npm run typecheck > "$RUNNER_TEMP/typecheck.log" 2>&1 || result=$?
+          if [ "$result" = 0 ]; then echo "PASS: typecheck"; else grep -oE '^[A-Za-z0-9_./-]+\([0-9]+,[0-9]+\): error TS[0-9]{4}' "$RUNNER_TEMP/typecheck.log" | sort | uniq -c || true; fi
+          exit "$result"
+      - name: Regression suite
+        working-directory: private-src
+        run: |
+          result=0
+          if [ "${{ matrix.platform }}" = android ]; then
+            cd mobile
+            node --test tests/*.test.mjs > "$RUNNER_TEMP/tests.log" 2>&1 || result=$?
+          else
+            npm test > "$RUNNER_TEMP/tests.log" 2>&1 || result=$?
+          fi
+          grep -E '^# (tests|pass|fail|cancelled|skipped) |^not ok |^  location:|^  failureType:' "$RUNNER_TEMP/tests.log" || true
+          exit "$result"
+      - name: Web production build
+        if: matrix.platform == 'web'
+        working-directory: private-src
+        run: |
+          npm run build > "$RUNNER_TEMP/build.log" 2>&1
+          grep -E 'Startup JavaScript|Staff startup JavaScript|Some chunks are larger' "$RUNNER_TEMP/build.log" || true
+      - name: Edge function syntax check
+        if: matrix.platform == 'web'
+        working-directory: private-src
+        run: |
+          node --input-type=module -e "import ts from 'typescript'; import fs from 'node:fs'; const r=ts.transpileModule(fs.readFileSync('supabase/functions/firebase-following-notifications/index.ts','utf8'),{reportDiagnostics:true,compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.ESNext}}); const errors=r.diagnostics.filter(d=>d.category===ts.DiagnosticCategory.Error); if(errors.length){console.error(errors.map(d=>d.code));process.exit(1)} console.log('PASS: discovery edge function syntax')"
+
+      - name: Targeted discovery test
+        if: matrix.platform == 'web'
+        working-directory: private-src
+        run: node --test tests/automatic-discovery-notifications.test.mjs tests/discovery-half-hour-all-devices.test.mjs

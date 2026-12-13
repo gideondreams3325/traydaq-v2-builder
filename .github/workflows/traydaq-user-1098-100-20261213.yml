@@ -2,6 +2,7 @@ name: TRAYDAQ V2 User Android 1.0.98 (100) signed release candidate AAB + APK
 
 # User-authorized signed candidate only, pinned to the exact release-version candidate; do not distribute until backend privacy, scheduling and live messaging compatibility gates are verified.
 # The Google Play Console upload remains a separate action; this workflow never auto-rolls out.
+# Revalidate the complete signed candidate with the corrected Node 24 actions and verified upload alias.
 on:
   push:
     branches: [main]

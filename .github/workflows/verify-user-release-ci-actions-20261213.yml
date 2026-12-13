@@ -1,0 +1,67 @@
+name: Verify TRAYDAQ release CI actions and signing identity
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/verify-user-release-ci-actions-20261213.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: "02689704cf1991645ca7b887df770c685f0dd550"
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+          problem-matcher: true
+      - uses: android-actions/setup-android@v4.0.4
+        with:
+          packages: platform-tools
+          cmdline-tools-version: "12266719"
+      - name: Verify toolchain and pinned application
+        run: |
+          set -euo pipefail
+          node -e 'if(!process.version.startsWith("v22."))process.exit(1)'
+          java -version
+          sdkmanager --version
+          node -e 'const a=require("./private-src/mobile/app.json").expo;if(a.android.package!=="com.traydaq.app"||a.android.versionCode!==100||a.version!=="1.0.98")process.exit(1)'
+      - name: Verify existing release signing identity
+        env:
+          KEY_B64: ${{ secrets.TRAYDAQ_V2_UPLOAD_KEYSTORE_B64 }}
+          STORE_PASS: ${{ secrets.TRAYDAQ_V2_UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.TRAYDAQ_V2_UPLOAD_KEY_PASSWORD }}
+          KEY_ALIAS: traydaq-v2-upload
+          EXPECTED_SHA: "716a68f5734545bc9d9700f045d2bfb1b1087ffe732021f216b32a575f03f83d"
+        run: |
+          set -euo pipefail
+          umask 077
+          p="$RUNNER_TEMP/ci-alias-check.jks"
+          cert="$RUNNER_TEMP/ci-alias-cert.txt"
+          csr="$RUNNER_TEMP/ci-alias-check.csr"
+          trap 'rm -f "$p" "$cert" "$csr"' EXIT
+          printf '%s' "$KEY_B64" | base64 --decode > "$p"
+          keytool -list -v -keystore "$p" -storepass:env STORE_PASS -alias "$KEY_ALIAS" > "$cert"
+          actual=$(sed -n 's/^[[:space:]]*SHA256: //p' "$cert" | head -1 | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          [[ "$actual" == "$EXPECTED_SHA" ]]
+          keytool -certreq -keystore "$p" -storepass:env STORE_PASS -keypass:env KEY_PASS -alias "$KEY_ALIAS" -file "$csr" >/dev/null 2>&1
+          printf '%s\n' 'Verified release CI actions, original upload key and canonical alias. No app package generated.' > "$RUNNER_TEMP/ci-action-validation.txt"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: TRAYDAQ-release-CI-validation
+          path: ${{ runner.temp }}/ci-action-validation.txt
+          if-no-files-found: error
+          retention-days: 7

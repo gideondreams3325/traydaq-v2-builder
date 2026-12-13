@@ -1,0 +1,73 @@
+name: Deploy approved live legal site
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/deploy-staff-live-legal-20261213.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  SOURCE_SHA: d1aaad7e8f8fcc536945cd8965eb4fd4ca29128f
+jobs:
+  legal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: traydaq-existing-legal-worker
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: private-src
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: ${{ env.SOURCE_SHA }}
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          path: private-src
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build and verify exact merged legal source
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          node --input-type=module -e "import {readFileSync} from 'node:fs';const c=JSON.parse(readFileSync('wrangler.legal.jsonc','utf8'));if(c.name!=='traydaq-legal'||c.main!=='./worker/legal-site.js'||c.assets?.directory!=='./dist-legal'||c.vars?.LEGAL_LIVE_POLICIES!=='true')throw Error('Unexpected legal target');"
+          npm run build:legal > "$RUNNER_TEMP/legal-build.log" 2>&1
+      - name: Confirm existing legal Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node --input-type=module <<'NODE'
+          const account=process.env.CLOUDFLARE_ACCOUNT_ID,token=process.env.CLOUDFLARE_API_TOKEN;
+          if(!/^[a-f0-9]{32}$/i.test(account||'')||!token)throw Error('Cloudflare credentials unavailable');
+          const r=await fetch('https://api.cloudflare.com/client/v4/accounts/'+account+'/workers/scripts/traydaq-legal',{headers:{Authorization:'Bearer '+token}});
+          if(!r.ok)throw Error('Existing legal Worker preflight failed: '+r.status);
+          await r.body?.cancel();
+          console.log('Existing legal Worker confirmed');
+          NODE
+      - name: Deploy only existing legal Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@4.156.2 deploy --config wrangler.legal.jsonc > "$RUNNER_TEMP/legal-deploy.log" 2>&1 || { grep -E 'ERROR|Error:|code: [0-9]+' "$RUNNER_TEMP/legal-deploy.log" | cut -c1-180 || true; exit 1; }
+          echo "Legal Worker deployment succeeded"
+      - name: Verify public pages serve approved revision
+        run: |
+          node --input-type=module <<'NODE'
+          for(let attempt=0;attempt<15;attempt++){
+            try{
+              const root='https://legal.traydaq.com';
+              for(const slug of ['terms','privacy','community-guidelines','delete-account','child-safety','data-retention','copyright','reporting-appeals']){
+                const res=await fetch(root+'/'+slug+'/?verify='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(20000)});
+                const html=await res.text();
+                if(!res.ok||!html.includes('data-policy-version="2026-12-13"')||html.includes('data-policy-fallback="true"')||(slug==='terms'&&!html.includes('id="section-25"')))throw Error('Not current: '+slug);
+              }
+              console.log('PASS: all eight public legal pages are current and live');
+              process.exit(0);
+            }catch(e){console.log('Waiting for deployment: '+e.message);await new Promise(r=>setTimeout(r,5000))}
+          }
+          throw Error('Live revision not verified');
+          NODE

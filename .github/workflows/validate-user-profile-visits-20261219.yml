@@ -1,4 +1,4 @@
-name: TRAYDAQ user profile identity and visit history validation
+name: TRAYDAQ automatic profile visit history and user app validation
 on:
   push:
     paths:
@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "286b867ea3a60899773dfdd2fc4479ad08ebae13"
+          ref: "ecd6a5abeef323708745e0b7c8c15a4987a9e77f"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -28,7 +28,7 @@ jobs:
       - name: Install exact candidate
         working-directory: private-src
         run: |
-          test "$(git rev-parse HEAD)" = "286b867ea3a60899773dfdd2fc4479ad08ebae13"
+          test "$(git rev-parse HEAD)" = "ecd6a5abeef323708745e0b7c8c15a4987a9e77f"
           if [ "${{ matrix.platform }}" = android ]; then cd mobile; fi
           npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1
       - name: Typecheck

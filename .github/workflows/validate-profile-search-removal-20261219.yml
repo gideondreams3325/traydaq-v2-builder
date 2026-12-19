@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "4dcbb7bbfd5bf3369489a8f2c23d89ee26bb362c"
+          ref: "fb67b4e520838db08d1c65d31cd373c90258d7d3"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -28,7 +28,7 @@ jobs:
       - name: Install exact candidate
         working-directory: private-src
         run: |
-          test "$(git rev-parse HEAD)" = "4dcbb7bbfd5bf3369489a8f2c23d89ee26bb362c"
+          test "$(git rev-parse HEAD)" = "fb67b4e520838db08d1c65d31cd373c90258d7d3"
           if [ "${{ matrix.platform }}" = android ]; then cd mobile; fi
           npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1
       - name: Typecheck

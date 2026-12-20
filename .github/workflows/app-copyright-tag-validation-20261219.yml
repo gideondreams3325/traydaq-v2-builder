@@ -21,7 +21,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: c16743d80e618120ae60cbebf456d96744f30672
+          ref: 159bca940492d420e5fa0730f450d56af756c347
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: private-src
@@ -49,7 +49,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: c16743d80e618120ae60cbebf456d96744f30672
+          ref: 159bca940492d420e5fa0730f450d56af756c347
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: private-src
@@ -72,7 +72,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: c16743d80e618120ae60cbebf456d96744f30672
+          ref: 159bca940492d420e5fa0730f450d56af756c347
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: private-src

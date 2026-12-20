@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "acde7fb5fdb9b3d0196ebdb841461f447050d6c0"
+          ref: "f33cc1ba74f81727fc5e5c8ee7b74add4ef62233"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -29,9 +29,9 @@ jobs:
       - name: Install exact candidate
         working-directory: private-src
         run: |
-          test "$(git rev-parse HEAD)" = "acde7fb5fdb9b3d0196ebdb841461f447050d6c0"
+          test "$(git rev-parse HEAD)" = "f33cc1ba74f81727fc5e5c8ee7b74add4ef62233"
           if [ "${{ matrix.platform }}" = android ]; then cd mobile; elif [ "${{ matrix.platform }}" = staff ]; then cd admin-native; fi
-          npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1
+          if [ "${{ matrix.platform }}" = staff ]; then npm install --no-audit --no-fund --legacy-peer-deps; else npm ci --no-audit --no-fund; fi > "$RUNNER_TEMP/install.log" 2>&1
       - name: Typecheck
         working-directory: private-src
         run: |
@@ -45,10 +45,10 @@ jobs:
         run: |
           exec 3>&1
           exec > "$RUNNER_TEMP/check.log" 2>&1
-          trap 'grep -E "^# (tests|pass|fail|skipped) [0-9]+$|^not ok [0-9]+" "$RUNNER_TEMP/check.log" | cut -c1-100 >&3 || true' EXIT
+          trap 'grep -oE "^[A-Za-z0-9_./-]+\([0-9]+,[0-9]+\): error TS[0-9]{4}|Error: [A-Za-z ]{3,45}|[A-Za-z]+Error: [A-Za-z ]{3,45}|^npm error code [A-Z]+" "$RUNNER_TEMP/check.log" | tail -10 >&3 || true; grep -E "^# (tests|pass|fail|skipped) [0-9]+$|^not ok [0-9]+" "$RUNNER_TEMP/check.log" | cut -c1-100 >&3 || true' EXIT
           echo "Starting build" >&3
           case "${{ matrix.platform }}" in
             staff) cd admin-native; npm run test:security ;;
-            android) cd mobile; npx expo export --platform android --no-bytecode --max-workers 2; node --test tests/android-in-app-browser*.test.mjs tests/about-legal-verification.test.mjs ;;
-            web) npm run typecheck:staff; npm run build:staff; npm run build; npm run build:legal; node --test tests/copyright-domain-rollover.test.mjs tests/account-email-code-runtime.test.mjs tests/staff-app-copyright-tag.test.mjs tests/web-notification-reader-parity.test.mjs ;;
+            android) cd mobile; npx expo export --platform android --no-bytecode --max-workers 2; echo bundle-ok >&3; node --test tests/android-in-app-browser*.test.mjs tests/about-legal-verification.test.mjs ;;
+            web) npm run typecheck:staff; echo staff-types-ok >&3; npm run build:staff; echo staff-build-ok >&3; npm run build; echo web-build-ok >&3; npm run build:legal; echo legal-ok >&3; node --test tests/copyright-domain-rollover.test.mjs tests/account-email-code-runtime.test.mjs tests/staff-app-copyright-tag.test.mjs tests/web-notification-reader-parity.test.mjs ;;
           esac

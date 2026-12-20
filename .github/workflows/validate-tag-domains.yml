@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "f33cc1ba74f81727fc5e5c8ee7b74add4ef62233"
+          ref: "d47a480c6d7a3b79287fa198790e16a3158f5351"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -29,7 +29,7 @@ jobs:
       - name: Install exact candidate
         working-directory: private-src
         run: |
-          test "$(git rev-parse HEAD)" = "f33cc1ba74f81727fc5e5c8ee7b74add4ef62233"
+          test "$(git rev-parse HEAD)" = "d47a480c6d7a3b79287fa198790e16a3158f5351"
           if [ "${{ matrix.platform }}" = android ]; then cd mobile; elif [ "${{ matrix.platform }}" = staff ]; then cd admin-native; fi
           if [ "${{ matrix.platform }}" = staff ]; then npm install --no-audit --no-fund --legacy-peer-deps; else npm ci --no-audit --no-fund; fi > "$RUNNER_TEMP/install.log" 2>&1
       - name: Typecheck
@@ -45,10 +45,10 @@ jobs:
         run: |
           exec 3>&1
           exec > "$RUNNER_TEMP/check.log" 2>&1
-          trap 'grep -oE "^[A-Za-z0-9_./-]+\([0-9]+,[0-9]+\): error TS[0-9]{4}|Error: [A-Za-z ]{3,45}|[A-Za-z]+Error: [A-Za-z ]{3,45}|^npm error code [A-Z]+" "$RUNNER_TEMP/check.log" | tail -10 >&3 || true; grep -E "^# (tests|pass|fail|skipped) [0-9]+$|^not ok [0-9]+" "$RUNNER_TEMP/check.log" | cut -c1-100 >&3 || true' EXIT
+          trap 'grep -Eo "Cannot find module .[a-zA-Z0-9_@/.-]+|(^| )([A-Za-z]+Error|Error|error|failed|Failed|Cannot|Could not|✗|\\[plugin)[A-Za-z0-9 :_@./\\[\\]-]{1,100}|Startup JavaScript.{0,55}|^\\[vite[^]]+\\]" "$RUNNER_TEMP/check.log" | tail -14 >&3 || true; grep -oE "^[A-Za-z0-9_./-]+\([0-9]+,[0-9]+\): error TS[0-9]{4}|Error: [A-Za-z ]{3,45}|[A-Za-z]+Error: [A-Za-z ]{3,45}|^npm error code [A-Z]+" "$RUNNER_TEMP/check.log" | tail -10 >&3 || true; grep -E "^# (tests|pass|fail|skipped) [0-9]+$|^not ok [0-9]+" "$RUNNER_TEMP/check.log" | cut -c1-100 >&3 || true' EXIT
           echo "Starting build" >&3
           case "${{ matrix.platform }}" in
             staff) cd admin-native; npm run test:security ;;
-            android) cd mobile; npx expo export --platform android --no-bytecode --max-workers 2; echo bundle-ok >&3; node --test tests/android-in-app-browser*.test.mjs tests/about-legal-verification.test.mjs ;;
-            web) npm run typecheck:staff; echo staff-types-ok >&3; npm run build:staff; echo staff-build-ok >&3; npm run build; echo web-build-ok >&3; npm run build:legal; echo legal-ok >&3; node --test tests/copyright-domain-rollover.test.mjs tests/account-email-code-runtime.test.mjs tests/staff-app-copyright-tag.test.mjs tests/web-notification-reader-parity.test.mjs ;;
+            android) cd mobile; export EXPO_NO_TELEMETRY=1; npx expo export --platform android --no-bytecode --max-workers 2; echo bundle-ok >&3; node --test tests/android-in-app-browser*.test.mjs tests/about-legal-verification.test.mjs ;;
+            web) npm run typecheck:staff; echo staff-types-ok >&3; npm run build:staff; echo staff-build-ok >&3; npm run build || { grep -iE "failed|error|resolve|could not|exceeds" "$RUNNER_TEMP/check.log" | grep -vE "[{}<>=]|token|secret" | tail -8 | cut -c1-140 >&3; exit 1; }; echo web-build-ok >&3; npm run build:legal; echo legal-ok >&3; node --test tests/copyright-domain-rollover.test.mjs tests/account-email-code-runtime.test.mjs tests/staff-app-copyright-tag.test.mjs tests/web-notification-reader-parity.test.mjs ;;
           esac

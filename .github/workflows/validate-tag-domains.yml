@@ -1,6 +1,7 @@
 name: TRAYDAQ tag and domain source validation
 on:
   push:
+    branches: ['qa/tag-domains-acde7fb5']
     paths:
       - '.github/workflows/validate-tag-domains.yml'
   workflow_dispatch:
@@ -45,6 +46,7 @@ jobs:
           exec 3>&1
           exec > "$RUNNER_TEMP/check.log" 2>&1
           trap 'grep -E "^# (tests|pass|fail|skipped) [0-9]+$|^not ok [0-9]+" "$RUNNER_TEMP/check.log" | cut -c1-100 >&3 || true' EXIT
+          echo "Starting build" >&3
           case "${{ matrix.platform }}" in
             staff) cd admin-native; npm run test:security ;;
             android) cd mobile; npx expo export --platform android --no-bytecode --max-workers 2; node --test tests/android-in-app-browser*.test.mjs tests/about-legal-verification.test.mjs ;;

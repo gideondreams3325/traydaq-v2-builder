@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "1765d0b35c7d2301367518754f0993b18d689e1b"
+          ref: "ba1c8e3bb74bd0ad94540e4e4610953a31ad0315"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -29,7 +29,7 @@ jobs:
       - name: Install exact candidate
         working-directory: private-src
         run: |
-          test "$(git rev-parse HEAD)" = "1765d0b35c7d2301367518754f0993b18d689e1b"
+          test "$(git rev-parse HEAD)" = "ba1c8e3bb74bd0ad94540e4e4610953a31ad0315"
           if [ "${{ matrix.platform }}" = android ]; then cd mobile; elif [ "${{ matrix.platform }}" = staff ]; then cd admin-native; fi
           if [ "${{ matrix.platform }}" = staff ]; then npm install --no-audit --no-fund --legacy-peer-deps; else npm ci --no-audit --no-fund; fi > "$RUNNER_TEMP/install.log" 2>&1
       - name: Typecheck
@@ -49,6 +49,6 @@ jobs:
           echo "Starting build" >&3
           case "${{ matrix.platform }}" in
             staff) cd admin-native; npm run test:security; npx expo export --platform android --no-bytecode --max-workers 2 ;;
-            android) cd mobile; export EXPO_NO_TELEMETRY=1; npx expo export --platform android --no-bytecode --max-workers 2 || { grep -iE "failed|error|resolve|could not" "$RUNNER_TEMP/check.log" | grep -vE "[{}<>=]|token|secret" | tail -6 | cut -c1-135 >&3; exit 1; }; echo bundle-ok >&3; node --test tests/android-in-app-browser*.test.mjs tests/about-legal-verification.test.mjs ;;
-            web) npm run typecheck:staff; echo staff-types-ok >&3; npm run build:staff; echo staff-build-ok >&3; npm run build || { grep -iE "failed|error|resolve|could not|exceeds" "$RUNNER_TEMP/check.log" | grep -vE "[{}<>=]|token|secret" | tail -8 | cut -c1-140 >&3; exit 1; }; echo web-build-ok >&3; npm run build:legal; echo legal-ok >&3; node --test tests/copyright-domain-rollover.test.mjs tests/account-email-code-runtime.test.mjs tests/staff-app-copyright-tag.test.mjs tests/web-notification-reader-parity.test.mjs ;;
+            android) cd mobile; export EXPO_NO_TELEMETRY=1; npx expo export --platform android --no-bytecode --max-workers 2 || { grep -iE "failed|error|resolve|could not" "$RUNNER_TEMP/check.log" | grep -vE "[{}<>=]|token|secret" | tail -6 | cut -c1-135 >&3; exit 1; }; grep -rl --include='*.js' 'DomainText' dist >/dev/null; echo bundle-ok >&3; node --test tests/android-in-app-browser*.test.mjs tests/about-legal-verification.test.mjs ;;
+            web) npm run typecheck:staff; echo staff-types-ok >&3; npm run build:staff; echo staff-build-ok >&3; npm run build || { grep -iE "failed|error|resolve|could not|exceeds" "$RUNNER_TEMP/check.log" | grep -vE "[{}<>=]|token|secret" | tail -8 | cut -c1-140 >&3; exit 1; }; grep -rl --include='*.js' 'data-web-link' dist/assets >/dev/null; grep -rl --include='*.js' 'data-web-link' dist-staff/assets >/dev/null; echo web-build-ok >&3; npm run build:legal; echo legal-ok >&3; node --test tests/copyright-domain-rollover.test.mjs tests/account-email-code-runtime.test.mjs tests/staff-app-copyright-tag.test.mjs tests/web-notification-reader-parity.test.mjs ;;
           esac

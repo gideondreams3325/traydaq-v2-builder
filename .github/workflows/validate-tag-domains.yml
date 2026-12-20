@@ -1,4 +1,4 @@
-name: TRAYDAQ compact choices source validation
+name: TRAYDAQ policy publication and staff source validation
 on:
   push:
     branches: ['qa/tag-domains-acde7fb5']
@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "39df0874762baab5cd336274ed9a2f1d38911529"
+          ref: "4d9823d114dc2209b75f302e172c927c17bf9c41"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -29,7 +29,7 @@ jobs:
       - name: Install exact candidate
         working-directory: private-src
         run: |
-          test "$(git rev-parse HEAD)" = "39df0874762baab5cd336274ed9a2f1d38911529"
+          test "$(git rev-parse HEAD)" = "4d9823d114dc2209b75f302e172c927c17bf9c41"
           if [ "${{ matrix.platform }}" = android ]; then cd mobile; elif [ "${{ matrix.platform }}" = staff ]; then cd admin-native; fi
           if [ "${{ matrix.platform }}" = staff ]; then npm install --no-audit --no-fund --legacy-peer-deps; else npm ci --no-audit --no-fund; fi > "$RUNNER_TEMP/install.log" 2>&1
       - name: Typecheck
@@ -50,7 +50,7 @@ jobs:
           case "${{ matrix.platform }}" in
             staff) cd admin-native; npm run test:security; npx expo export --platform android --no-bytecode --max-workers 2 ;;
             android) cd mobile; export EXPO_NO_TELEMETRY=1; npx expo export --platform android --no-bytecode --max-workers 2 || { grep -iE "failed|error|resolve|could not" "$RUNNER_TEMP/check.log" | grep -vE "[{}<>=]|token|secret" | tail -6 | cut -c1-135 >&3; exit 1; }; grep -rl --include='*.js' 'DomainText' dist >/dev/null; echo bundle-ok >&3; node --test tests/choice-sheet-floating-notice.test.mjs tests/music-logo-dismiss-gestures.test.mjs tests/android-app-responsive-density-20261126.test.mjs tests/about-legal-verification.test.mjs ;;
-            web) npm run typecheck:staff; echo staff-types-ok >&3; npm run build:staff; echo staff-build-ok >&3; npm run build || { grep -iE "failed|error|resolve|could not|exceeds" "$RUNNER_TEMP/check.log" | grep -vE "[{}<>=]|token|secret" | tail -8 | cut -c1-140 >&3; exit 1; }; grep -rl --include='*.js' 'data-web-link' dist/assets >/dev/null; grep -rl --include='*.js' 'data-web-link' dist-staff/assets >/dev/null; echo web-build-ok >&3; npm run build:legal; echo legal-ok >&3; node --test tests/compact-choice-fields.test.mjs tests/web-modern-dropdowns.test.mjs tests/age-appeal-confirmation-submission.test.mjs tests/release-adult-attestation.test.mjs tests/member-access-contextual-navigation.test.mjs tests/copyright-domain-rollover.test.mjs tests/account-email-code-runtime.test.mjs tests/staff-app-copyright-tag.test.mjs tests/web-notification-reader-parity.test.mjs ;;
+            web) npm run typecheck:staff; echo staff-types-ok >&3; npm run build:staff; echo staff-build-ok >&3; npm run build || { grep -iE "failed|error|resolve|could not|exceeds" "$RUNNER_TEMP/check.log" | grep -vE "[{}<>=]|token|secret" | tail -8 | cut -c1-140 >&3; exit 1; }; grep -rl --include='*.js' 'data-web-link' dist/assets >/dev/null; grep -rl --include='*.js' 'data-web-link' dist-staff/assets >/dev/null; echo web-build-ok >&3; npm run build:legal; echo legal-ok >&3; node --test tests/policy-publication-notices.test.mjs tests/compact-choice-fields.test.mjs tests/web-modern-dropdowns.test.mjs tests/age-appeal-confirmation-submission.test.mjs tests/release-adult-attestation.test.mjs tests/member-access-contextual-navigation.test.mjs tests/copyright-domain-rollover.test.mjs tests/account-email-code-runtime.test.mjs tests/staff-app-copyright-tag.test.mjs tests/web-notification-reader-parity.test.mjs ;;
           esac
       - name: Phone-width choice interaction checks
         if: matrix.platform == 'web'

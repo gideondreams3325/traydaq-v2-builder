@@ -49,15 +49,7 @@ jobs:
           else
             npm test > "$RUNNER_TEMP/tests.log" 2>&1 || result=$?
           fi
-          grep -E '^# (tests|pass|fail|cancelled|skipped) [0-9]+
-          exit "$result"
-      - name: Web production build
-        if: matrix.platform == 'web'
-        working-directory: private-src
-        run: |
-          npm run build > "$RUNNER_TEMP/build.log" 2>&1
-          grep -E 'Startup JavaScript|Staff startup JavaScript|Some chunks are larger' "$RUNNER_TEMP/build.log" || true
- "$RUNNER_TEMP/tests.log" || true
+          grep -E '^# (tests|pass|fail|cancelled|skipped) [0-9]+$' "$RUNNER_TEMP/tests.log" || true
           exit "$result"
       - name: Web production build
         if: matrix.platform == 'web'

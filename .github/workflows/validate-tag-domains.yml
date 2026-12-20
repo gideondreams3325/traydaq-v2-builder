@@ -1,0 +1,52 @@
+name: TRAYDAQ tag and domain source validation
+on:
+  push:
+    paths:
+      - '.github/workflows/validate-tag-domains.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [android, web, staff]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: "acde7fb5fdb9b3d0196ebdb841461f447050d6c0"
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install exact candidate
+        working-directory: private-src
+        run: |
+          test "$(git rev-parse HEAD)" = "acde7fb5fdb9b3d0196ebdb841461f447050d6c0"
+          if [ "${{ matrix.platform }}" = android ]; then cd mobile; elif [ "${{ matrix.platform }}" = staff ]; then cd admin-native; fi
+          npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1
+      - name: Typecheck
+        working-directory: private-src
+        run: |
+          if [ "${{ matrix.platform }}" = android ]; then cd mobile; elif [ "${{ matrix.platform }}" = staff ]; then cd admin-native; fi
+          result=0
+          npm run typecheck > "$RUNNER_TEMP/typecheck.log" 2>&1 || result=$?
+          if [ "$result" = 0 ]; then echo "PASS: typecheck"; else grep -oE '^[A-Za-z0-9_./-]+\([0-9]+,[0-9]+\): error TS[0-9]{4}' "$RUNNER_TEMP/typecheck.log" | sort | uniq -c || true; fi
+          exit "$result"
+      - name: Build and regressions
+        working-directory: private-src
+        run: |
+          exec 3>&1
+          exec > "$RUNNER_TEMP/check.log" 2>&1
+          trap 'grep -E "^# (tests|pass|fail|skipped) [0-9]+$|^not ok [0-9]+" "$RUNNER_TEMP/check.log" | cut -c1-100 >&3 || true' EXIT
+          case "${{ matrix.platform }}" in
+            staff) cd admin-native; npm run test:security ;;
+            android) cd mobile; npx expo export --platform android --no-bytecode --max-workers 2; node --test tests/android-in-app-browser*.test.mjs tests/about-legal-verification.test.mjs ;;
+            web) npm run typecheck:staff; npm run build:staff; npm run build; npm run build:legal; node --test tests/copyright-domain-rollover.test.mjs tests/account-email-code-runtime.test.mjs tests/staff-app-copyright-tag.test.mjs tests/web-notification-reader-parity.test.mjs ;;
+          esac

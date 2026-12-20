@@ -1,4 +1,4 @@
-name: Check member and staff wording
+name: Check Android and browser picture uploads
 on:
   push:
     branches: ['qa/tag-domains-acde7fb5']
@@ -14,12 +14,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [android, web, staff]
+        platform: [android, web]
     steps:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "cd7d8fe42a3d14e896339abfb5fc87a577dc0cb4"
+          ref: "8fb82d500a6b04e69211fa9169fd27553fcc4ec1"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -29,7 +29,7 @@ jobs:
       - name: Install exact candidate
         working-directory: private-src
         run: |
-          test "$(git rev-parse HEAD)" = "cd7d8fe42a3d14e896339abfb5fc87a577dc0cb4"
+          test "$(git rev-parse HEAD)" = "8fb82d500a6b04e69211fa9169fd27553fcc4ec1"
           if [ "${{ matrix.platform }}" = android ]; then cd mobile; elif [ "${{ matrix.platform }}" = staff ]; then cd admin-native; fi
           if [ "${{ matrix.platform }}" = staff ]; then npm install --no-audit --no-fund --legacy-peer-deps; else npm ci --no-audit --no-fund; fi > "$RUNNER_TEMP/install.log" 2>&1
       - name: Typecheck
@@ -45,7 +45,7 @@ jobs:
         run: |
           exec 3>&1
           exec > "$RUNNER_TEMP/check.log" 2>&1
-          trap 'grep -Eo "Cannot find module .[a-zA-Z0-9_@/.-]+|(^| )([A-Za-z]+Error|Error|error|failed|Failed|Cannot|Could not|✗|\\[plugin)[A-Za-z0-9 :_@./\\[\\]-]{1,100}|Startup JavaScript.{0,55}|^\\[vite[^]]+\\]" "$RUNNER_TEMP/check.log" | tail -14 >&3 || true; grep -oE "^[A-Za-z0-9_./-]+\([0-9]+,[0-9]+\): error TS[0-9]{4}|Error: [A-Za-z ]{3,45}|[A-Za-z]+Error: [A-Za-z ]{3,45}|^npm error code [A-Z]+" "$RUNNER_TEMP/check.log" | tail -10 >&3 || true; grep -E "^# (tests|pass|fail|skipped) [0-9]+$|^not ok [0-9]+" "$RUNNER_TEMP/check.log" | cut -c1-100 >&3 || true' EXIT
+          trap 'grep -Eo "Cannot find module .[a-zA-Z0-9_@/.-]+|(^| )([A-Za-z]+Error|Error|error|failed|Failed|Cannot|Could not|✗|\\[plugin)[A-Za-z0-9 :_@./\\[\\]-]{1,100}|Startup JavaScript.{0,55}|^\\[vite[^]]+\\]" "$RUNNER_TEMP/check.log" | tail -14 >&3 || true; grep -oE "^[A-Za-z0-9_./-]+\([0-9]+,[0-9]+\): error TS[0-9]{4}|Error: [A-Za-z ]{3,45}|[A-Za-z]+Error: [A-Za-z ]{3,45}|^npm error code [A-Z]+" "$RUNNER_TEMP/check.log" | tail -10 >&3 || true; grep -E "^# (tests|pass|fail|skipped) [0-9]+$|^not ok [0-9]+|^  location:" "$RUNNER_TEMP/check.log" | cut -c1-185 >&3 || true' EXIT
           echo "Starting build" >&3
           case "${{ matrix.platform }}" in
             staff) cd admin-native; npm run test:security; npx expo export --platform android --no-bytecode --max-workers 2 ;;

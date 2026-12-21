@@ -1,0 +1,20 @@
+name: Check published web install metadata
+on:
+  push:
+    branches: [qa/web-install-check-920]
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Verify production metadata and icons
+        run: |
+          for attempt in {1..18}; do
+            if curl -fsSL --max-time 10 "https://traydaq.com/?installcheck=$GITHUB_RUN_ID-$attempt" -o home && grep -q '/manifest.webmanifest' home && curl -fsSL --max-time 10 https://traydaq.com/manifest.webmanifest -o manifest && jq -e '.display=="standalone" and (.icons|length)==2' manifest && curl -fsSL --max-time 10 https://traydaq.com/traydaq-install-192.png -o icon && file icon | grep 'PNG image data, 192 x 192'; then
+              echo production-ok
+              exit 0
+            fi
+            sleep 12
+          done
+          exit 1

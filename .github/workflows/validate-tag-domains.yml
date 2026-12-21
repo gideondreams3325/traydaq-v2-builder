@@ -1,4 +1,4 @@
-name: Validate gallery and crop flows
+name: Validate swipe dismissal and compact confirmations
 on:
   push:
     branches: ['qa/tag-domains-acde7fb5']
@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "1ae243bc2c06fbb7b1eefb34a17b99952d48e6ae"
+          ref: "3a099fc0dfb3de55d34085f2b92f3b1d08b62d70"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -29,7 +29,7 @@ jobs:
       - name: Install exact candidate
         working-directory: private-src
         run: |
-          test "$(git rev-parse HEAD)" = "1ae243bc2c06fbb7b1eefb34a17b99952d48e6ae"
+          test "$(git rev-parse HEAD)" = "3a099fc0dfb3de55d34085f2b92f3b1d08b62d70"
           if [ "${{ matrix.platform }}" = android ]; then cd mobile; elif [ "${{ matrix.platform }}" = staff ]; then cd admin-native; fi
           if [ "${{ matrix.platform }}" = staff ]; then npm install --no-audit --no-fund --legacy-peer-deps; else npm ci --no-audit --no-fund; fi > "$RUNNER_TEMP/install.log" 2>&1
       - name: Typecheck

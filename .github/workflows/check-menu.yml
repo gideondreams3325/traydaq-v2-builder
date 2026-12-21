@@ -1,23 +1,32 @@
-name: Check published navigation
+name: Verify published focused feed header
 on:
   push:
-    branches: [qa/check-menu-921]
+    branches: [qa/check-web-header-922]
 permissions: {}
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 7
     steps:
-      - name: Check live navigation
+      - name: Verify the live web assets
         run: |
-          for attempt in {1..18}; do
-            curl -fsSL --max-time 10 "https://traydaq.com/?menucheck=$GITHUB_RUN_ID-$attempt" -o home
-            for asset in $(grep -oE '/assets/[A-Za-z0-9_-]+\.js' home | sort -u); do
-              if curl -fsSL --max-time 10 "https://traydaq.com$asset" -o app && grep -q 'tdn-menu-section' app && grep -q 'Quick access' app; then
-                echo menu-ok
+          for attempt in {1..24}; do
+            if curl -fsSL --max-time 10 "https://traydaq.com/?headercheck=$GITHUB_RUN_ID-$attempt" -o home; then
+              rm -f js-files css-files
+              for asset in $(grep -oE '/assets/[A-Za-z0-9_-]+\.js' home | sort -u); do
+                if curl -fsSL --max-time 10 "https://traydaq.com$asset" -o root-js; then
+                  cat root-js >> js-files
+                  for chunk in $(grep -oE 'Discover-[A-Za-z0-9_-]+\.js' root-js | sort -u); do
+                    curl -fsSL --max-time 10 "https://traydaq.com/assets/$chunk" >> js-files || true
+                  done
+                  grep -oE '[A-Za-z0-9_-]+\.css' root-js >> css-files || true
+                fi
+              done
+              if test -s js-files && grep -q 'td-global-focused-title' js-files && grep -q 'td-global-focus-close' js-files; then
+                echo "Published shared-post header verified"
                 exit 0
               fi
-            done
+            fi
             sleep 12
           done
           exit 1

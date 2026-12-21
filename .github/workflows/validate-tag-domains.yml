@@ -1,4 +1,4 @@
-name: Validate web install and Android store routing
+name: Validate grouped web navigation
 on:
   push:
     branches: ['qa/tag-domains-acde7fb5']
@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "d2d1d174aadc845ced75e7c5383ac4974a39760c"
+          ref: "a34a5a13ff7163109a3514e17fee5b8d3cef2eee"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -29,7 +29,7 @@ jobs:
       - name: Install exact candidate
         working-directory: private-src
         run: |
-          test "$(git rev-parse HEAD)" = "d2d1d174aadc845ced75e7c5383ac4974a39760c"
+          test "$(git rev-parse HEAD)" = "a34a5a13ff7163109a3514e17fee5b8d3cef2eee"
           if [ "${{ matrix.platform }}" = android ]; then cd mobile; elif [ "${{ matrix.platform }}" = staff ]; then cd admin-native; fi
           if [ "${{ matrix.platform }}" = staff ]; then npm install --no-audit --no-fund --legacy-peer-deps; else npm ci --no-audit --no-fund; fi > "$RUNNER_TEMP/install.log" 2>&1
       - name: Typecheck

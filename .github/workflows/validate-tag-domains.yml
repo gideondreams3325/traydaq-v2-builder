@@ -1,4 +1,4 @@
-name: Validate swipe dismissal and compact confirmations
+name: Validate transactional email branding
 on:
   push:
     branches: ['qa/tag-domains-acde7fb5']
@@ -14,12 +14,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [android, web]
+        platform: [web]
     steps:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "97cc513a6f58dc13032c056fabd2b816ff48903f"
+          ref: "0f9f72b48de188ad73bbcd8627c5a29cdb5bf6e7"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -29,9 +29,15 @@ jobs:
       - name: Install exact candidate
         working-directory: private-src
         run: |
-          test "$(git rev-parse HEAD)" = "97cc513a6f58dc13032c056fabd2b816ff48903f"
+          test "$(git rev-parse HEAD)" = "0f9f72b48de188ad73bbcd8627c5a29cdb5bf6e7"
           if [ "${{ matrix.platform }}" = android ]; then cd mobile; elif [ "${{ matrix.platform }}" = staff ]; then cd admin-native; fi
           if [ "${{ matrix.platform }}" = staff ]; then npm install --no-audit --no-fund --legacy-peer-deps; else npm ci --no-audit --no-fund; fi > "$RUNNER_TEMP/install.log" 2>&1
+      - name: Verify public logo assets
+        run: |
+          for url in https://traydaq.com/traydaq-logo.png https://pomaahgroup.com/favicon.png; do
+            curl -fsSL --retry 2 --max-time 20 "$url" -o "$RUNNER_TEMP/logo.png"
+            file "$RUNNER_TEMP/logo.png" | grep 'PNG image'
+          done
       - name: Typecheck
         working-directory: private-src
         run: |

@@ -1,4 +1,4 @@
-name: Validate saved video covers
+name: Validate web install and Android store routing
 on:
   push:
     branches: ['qa/tag-domains-acde7fb5']
@@ -14,12 +14,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [android, web]
+        platform: [web]
     steps:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "dea01b7573bf97dcae89db736b53f34750f8afe8"
+          ref: "d2d1d174aadc845ced75e7c5383ac4974a39760c"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -29,7 +29,7 @@ jobs:
       - name: Install exact candidate
         working-directory: private-src
         run: |
-          test "$(git rev-parse HEAD)" = "dea01b7573bf97dcae89db736b53f34750f8afe8"
+          test "$(git rev-parse HEAD)" = "d2d1d174aadc845ced75e7c5383ac4974a39760c"
           if [ "${{ matrix.platform }}" = android ]; then cd mobile; elif [ "${{ matrix.platform }}" = staff ]; then cd admin-native; fi
           if [ "${{ matrix.platform }}" = staff ]; then npm install --no-audit --no-fund --legacy-peer-deps; else npm ci --no-audit --no-fund; fi > "$RUNNER_TEMP/install.log" 2>&1
       - name: Typecheck

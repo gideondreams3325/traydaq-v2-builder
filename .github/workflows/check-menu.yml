@@ -1,0 +1,23 @@
+name: Check published navigation
+on:
+  push:
+    branches: [qa/check-menu-921]
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - name: Check live navigation
+        run: |
+          for attempt in {1..18}; do
+            curl -fsSL --max-time 10 "https://traydaq.com/?menucheck=$GITHUB_RUN_ID-$attempt" -o home
+            for asset in $(grep -oE '/assets/[A-Za-z0-9_-]+\.js' home | sort -u); do
+              if curl -fsSL --max-time 10 "https://traydaq.com$asset" -o app && grep -q 'tdn-menu-section' app && grep -q 'Quick access' app; then
+                echo menu-ok
+                exit 0
+              fi
+            done
+            sleep 12
+          done
+          exit 1

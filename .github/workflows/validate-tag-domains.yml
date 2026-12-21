@@ -1,4 +1,4 @@
-name: Check Android and browser picture uploads
+name: Validate gallery and crop flows
 on:
   push:
     branches: ['qa/tag-domains-acde7fb5']
@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gideondreams3325/traydaq-v2
-          ref: "687368c89ccf8c351befa0ead16b9e3a1f19d5fd"
+          ref: "c233a203d7bf4de1641d82b020e8375d1463b277"
           path: private-src
           token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
           persist-credentials: false
@@ -29,7 +29,7 @@ jobs:
       - name: Install exact candidate
         working-directory: private-src
         run: |
-          test "$(git rev-parse HEAD)" = "687368c89ccf8c351befa0ead16b9e3a1f19d5fd"
+          test "$(git rev-parse HEAD)" = "c233a203d7bf4de1641d82b020e8375d1463b277"
           if [ "${{ matrix.platform }}" = android ]; then cd mobile; elif [ "${{ matrix.platform }}" = staff ]; then cd admin-native; fi
           if [ "${{ matrix.platform }}" = staff ]; then npm install --no-audit --no-fund --legacy-peer-deps; else npm ci --no-audit --no-fund; fi > "$RUNNER_TEMP/install.log" 2>&1
       - name: Typecheck

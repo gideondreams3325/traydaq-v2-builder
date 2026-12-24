@@ -1,0 +1,53 @@
+name: Trayfeed PR790 web preview validation
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths: [".github/workflows/validate-trayfeed-pr790.yml"]
+  push:
+    branches: [main]
+    paths: [".github/workflows/validate-trayfeed-pr790.yml"]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: "57f57afdb31f7daf8e3bbd605f422b858816da71"
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify pinned source and run discovery regression suite
+        working-directory: private-src
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "57f57afdb31f7daf8e3bbd605f422b858816da71"
+          npm ci --no-audit --no-fund > "$RUNNER_TEMP/root-install.log" 2>&1 || { echo 'Root dependency install failed'; exit 1; }
+          node --test tests/trayfeed-global-discovery.test.mjs tests/web-cinematic-preview-20261201.test.mjs tests/web-chat-drawer-viewport-regression.test.mjs tests/restore-original-immersive-feeds-20261117.test.mjs tests/feed.test.mjs tests/for-you-reference-refresh.test.mjs tests/web-music-mini-player-window-menu-20261111.test.mjs tests/web-music-mini-player-window-navigation-20261111.test.mjs tests/traymusic-official-brand.test.mjs > "$RUNNER_TEMP/discovery.log" 2>&1 || { grep -E '^(not ok|# (tests|pass|fail))' "$RUNNER_TEMP/discovery.log" | cut -c1-180; exit 1; }
+          grep -E '^# (tests|pass|fail)' "$RUNNER_TEMP/discovery.log"
+      - name: Run complete web regression and TypeScript checks
+        if: success() || failure()
+        working-directory: private-src
+        run: |
+          set -euo pipefail
+          npm test > "$RUNNER_TEMP/web-tests.log" 2>&1 || { grep -E '^(not ok|# (tests|pass|fail))' "$RUNNER_TEMP/web-tests.log" | cut -c1-180 | head -60; exit 1; }
+          grep -E '^# (tests|pass|fail)' "$RUNNER_TEMP/web-tests.log"
+      - name: Web TypeScript independently of tests
+        if: success() || failure()
+        working-directory: private-src
+        run: |
+          npm run typecheck > "$RUNNER_TEMP/web-ts.log" 2>&1 || { echo 'Web TypeScript check failed'; grep -oE 'TS[0-9]{4}' "$RUNNER_TEMP/web-ts.log" | sort | uniq -c || true; exit 1; }
+          echo 'Web TypeScript passed'
+      - name: Web production build (no deployment)
+        if: success() || failure()
+        working-directory: private-src
+        run: |
+          npm run build > "$RUNNER_TEMP/web-build.log" 2>&1 || { echo 'Web production build failed'; exit 1; }
+          echo 'Web production build passed'

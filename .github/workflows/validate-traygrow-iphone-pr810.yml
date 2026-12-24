@@ -1,0 +1,39 @@
+name: Staff iPhone TrayGrow PR810 validation
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/validate-traygrow-iphone-pr810.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  staff-iphone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: private-src
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gideondreams3325/traydaq-v2
+          ref: "93da881faaeec105f4f5f857f1cce9ab44fc7ab7"
+          path: private-src
+          token: ${{ secrets.TRAYDAQ_V2_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: test "$(git rev-parse HEAD)" = "93da881faaeec105f4f5f857f1cce9ab44fc7ab7"
+      - name: Install pinned dependencies
+        run: npm ci --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1 || { echo 'Dependency install failed'; exit 1; }
+      - name: Staff iPhone and TrayGrow regression
+        run: |
+          node --test tests/staff-iphone-*.test.mjs tests/traygrow-*.test.mjs tests/staff-strict-role-duty-isolation.test.mjs tests/security-hub-native-only.test.mjs > "$RUNNER_TEMP/tests.log" 2>&1 || { grep -E '^(not ok|# (tests|pass|fail))' "$RUNNER_TEMP/tests.log" | cut -c1-180; exit 1; }
+          grep -E '^# (tests|pass|fail)' "$RUNNER_TEMP/tests.log"
+      - name: iPhone Staff TypeScript
+        run: npm run typecheck:staff > "$RUNNER_TEMP/ts.log" 2>&1 || { grep -oE 'TS[0-9]{4}' "$RUNNER_TEMP/ts.log" | sort | uniq -c; exit 1; }
+      - name: iPhone Staff production build
+        run: npm run build:staff > "$RUNNER_TEMP/build.log" 2>&1 || { echo 'Staff build failed'; exit 1; }
+      - name: Parse and bundle iPhone backend
+        run: node_modules/.bin/esbuild supabase/functions/firebase-staff-iphone/index.ts --bundle --platform=neutral --format=esm '--external:npm:*' --outfile=/tmp/staff-iphone.mjs
